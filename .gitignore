@@ -1,0 +1,5 @@
+# local-only secrets & runtime config — never commit
+.env
+config.local.json
+*.local.json
+*.local.yaml

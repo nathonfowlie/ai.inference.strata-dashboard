@@ -1,0 +1,119 @@
+ns, 268.9 tok/s, 93 s
+[strata] answering: 24237 of max 106408 tokens, 270.4 tok/s, 94 s
+[strata] answering: 24615 of max 106408 tokens, 271.5 tok/s, 95 s
+[strata] answering: 24943 of max 106408 tokens, 272.1 tok/s, 96 s
+[strata] answering: 25177 of max 106408 tokens, 271.7 tok/s, 97 s
+[strata] answering: 25398 of max 106408 tokens, 271.2 tok/s, 98 s
+[strata] answering: 25620 of max 106408 tokens, 270.6 tok/s, 99 s
+[strata] answering: 25863 of max 106408 tokens, 270.3 tok/s, 100 s
+[strata] answering: 26096 of max 106408 tokens, 269.9 tok/s, 101 s
+[strata] answering: 26423 of max 106408 tokens, 270.5 tok/s, 102 s
+[strata] answering: 26788 of max 106408 tokens, 271.4 tok/s, 103 s
+[strata] answering: 27108 of max 106408 tokens, 271.8 tok/s, 104 s
+[strata] done: 27347 tokens in 105 s (272.4 tok/s) (stop, cancel=False), expert cache 92.9% hit (+3.4% of the routed experts over PCIe)
+[strata] thinking: 64 of budget 24576 (max 32768) tokens, 165.0 tok/s, 1 s
+[strata] thinking: 306 of budget 24576 (max 32768) tokens, 220.0 tok/s, 2 s
+[strata] writing a tool call: edit: 542 of max 32768 tokens, 225.1 tok/s, 3 s
+[strata] writing a tool call: edit: 831 of max 32768 tokens, 243.4 tok/s, 4 s
+[strata] writing a tool call: edit: 1179 of max 32768 tokens, 266.6 tok/s, 5 s
+[strata] writing a tool call: edit: 1503 of max 32768 tokens, 276.8 tok/s, 6 s
+[strata] writing a tool call: edit: 1799 of max 32768 tokens, 278.4 tok/s, 7 s
+[strata] writing a tool call: edit: 2117 of max 32768 tokens, 282.8 tok/s, 8 s
+[strata] done: 2131 tokens in 8 s (283.1 tok/s) (stop, cancel=False), expert cache 90.2% hit (+6.1% of the routed experts over PCIe)
+[strata] reading the prompt: 6,736 of 61,570 tokens, 1 s so far
+[strata] thinking limited to 24342 of max_tokens 32455 so the answer has room ("answer_room": false in the config turns this off)
+[strata] reading the prompt: 18,021 of 61,570 tokens, 2 s so far
+[strata] reading the prompt: 25,939 of 61,570 tokens, 4 s so far
+[strata] reading the prompt: 33,857 of 61,570 tokens, 5 s so far
+[strata] reading the prompt: 41,775 of 61,570 tokens, 6 s so far
+[strata] reading the prompt: 49,693 of 61,570 tokens, 7 s so far
+[strata] reading the prompt: 57,611 of 61,570 tokens, 8 s so far
+[strata] thinking: 66 of budget 52121 (max 69494) tokens, 180.3 tok/s, 9 s
+[strata] thinking: 302 of budget 52121 (max 69494) tokens, 219.5 tok/s, 10 s
+[strata] thinking: 505 of budget 52121 (max 69494) tokens, 212.3 tok/s, 11 s
+[strata] thinking: 699 of budget 52121 (max 69494) tokens, 206.1 tok/s, 12 s
+[strata] writing a tool call: patch: 915 of max 69494 tokens, 207.2 tok/s, 13 s
+[strata] writing a tool call: terminal: 1218 of max 69494 tokens, 224.5 tok/s, 14 s
+[strata] done: 1366 tokens in 15 s (224.2 tok/s) (stop, cancel=False), expert cache 91.8% hit (+4.0% of the routed experts over PCIe)
+[strata] reading the prompt: 6,284 of 38,573 tokens, 1 s so far
+[strata] reading the prompt: 13,069 of 38,573 tokens, 2 s so far
+[strata] reading the prompt: 20,355 of 38,573 tokens, 4 s so far
+[strata] reading the prompt: 31,284 of 38,573 tokens, 5 s so far
+[strata] reading the prompt: 38,569 of 38,573 tokens, 6 s so far
+[strata] thinking: 173 of budget 69369 (max 92491) tokens, 183.8 tok/s, 7 s
+[strata] thinking: 391 of budget 69369 (max 92491) tokens, 200.5 tok/s, 8 s
+[strata] done: 589 tokens in 9 s (206.1 tok/s) (stop, cancel=False), expert cache 92.7% hit (+3.0% of the routed experts over PCIe)
+[strata] thinking: 5 of budget 62024 (max 82698) tokens, 20.0 tok/s, 1 s
+[strata] writing a tool call: terminal: 216 of max 82698 tokens, 208.3 tok/s, 2 s
+[strata] writing a tool call: terminal: 462 of max 82698 tokens, 226.6 tok/s, 3 s
+[strata] done: 468 tokens in 3 s (223.4 tok/s) (stop, cancel=False), expert cache 92.1% hit (+3.5% of the routed experts over PCIe)
+[strata] thinking: 75 of budget 24342 (max 32455) tokens, 156.0 tok/s, 1 s
+[strata] writing a tool call: edit: 276 of max 32455 tokens, 185.7 tok/s, 2 s
+[strata] writing a tool call: edit: 477 of max 32455 tokens, 190.9 tok/s, 3 s
+[strata] writing a tool call: edit: 723 of max 32455 tokens, 205.9 tok/s, 4 s
+[strata] done: 834 tokens in 4 s (215.2 tok/s) (stop, cancel=False), expert cache 90.2% hit (+5.0% of the routed experts over PCIe)
+[strata] thinking: 1 of budget 67143 (max 89524) tokens, 4.0 tok/s, 1 s
+[strata] thinking: 192 of budget 67143 (max 89524) tokens, 191.7 tok/s, 2 s
+[strata] thinking limited to 23702 of max_tokens 31602 so the answer has room ("answer_room": false in the config turns this off)
+[strata] thinking: 383 of budget 67143 (max 89524) tokens, 191.2 tok/s, 3 s
+[strata] thinking: 594 of budget 67143 (max 89524) tokens, 197.3 tok/s, 4 s
+[strata] thinking: 786 of budget 67143 (max 89524) tokens, 195.7 tok/s, 5 s
+[strata] thinking: 975 of budget 67143 (max 89524) tokens, 194.3 tok/s, 6 s
+[strata] thinking: 1156 of budget 67143 (max 89524) tokens, 192.1 tok/s, 7 s
+[strata] writing a tool call: write_file: 1360 of max 89524 tokens, 193.6 tok/s, 8 s
+[strata] done: 1535 tokens in 9 s (195.3 tok/s) (stop, cancel=False), expert cache 94.5% hit (+2.0% of the routed experts over PCIe)
+[strata] writing a tool call: edit: 127 of max 31602 tokens, 174.5 tok/s, 1 s
+[strata] writing a tool call: edit: 336 of max 31602 tokens, 193.8 tok/s, 2 s
+[strata] writing a tool call: edit: 409 of max 31602 tokens, 110.6 tok/s, 4 s
+[strata] done: 617 tokens in 4 s (195.7 tok/s) (stop, cancel=False), expert cache 89.7% hit (+5.4% of the routed experts over PCIe)
+[strata] reading the prompt: 51,179 of 51,183 tokens, 1 s so far
+[strata] thinking: 142 of budget 59911 (max 79881) tokens, 147.9 tok/s, 2 s
+[strata] thinking limited to 23216 of max_tokens 30954 so the answer has room ("answer_room": false in the config turns this off)
+[strata] answering: 311 of max 79881 tokens, 158.6 tok/s, 3 s
+[strata] writing a tool call: terminal: 526 of max 79881 tokens, 177.0 tok/s, 4 s
+[strata] done: 533 tokens in 4 s (177.4 tok/s) (stop, cancel=False), expert cache 93.0% hit (+2.7% of the routed experts over PCIe)
+[strata] done: 82 tokens in 1 s (194.1 tok/s) (stop, cancel=False), expert cache 89.9% hit (+5.1% of the routed experts over PCIe)
+[strata] thinking: 104 of budget 23216 (max 30954) tokens, 166.6 tok/s, 1 s
+[strata] thinking: 297 of budget 23216 (max 30954) tokens, 182.0 tok/s, 2 s
+[strata] thinking: 478 of budget 23216 (max 30954) tokens, 181.1 tok/s, 3 s
+[strata] writing a tool call: edit: 685 of max 30954 tokens, 187.8 tok/s, 4 s
+[strata] writing a tool call: edit: 885 of max 30954 tokens, 190.4 tok/s, 5 s
+[strata] writing a tool call: edit: 1137 of max 30954 tokens, 200.7 tok/s, 6 s
+[strata] tool call complete: 1433 of max 30954 tokens, 214.7 tok/s, 7 s
+[strata] writing a tool call: edit: 1664 of max 30954 tokens, 216.8 tok/s, 8 s
+[strata] done: 1667 tokens in 8 s (217.0 tok/s) (stop, cancel=False), expert cache 90.7% hit (+4.3% of the routed experts over PCIe)
+[strata] thinking: 62 of budget 59356 (max 79141) tokens, 133.7 tok/s, 1 s
+[strata] writing a tool call: terminal: 262 of max 79141 tokens, 178.4 tok/s, 2 s
+[strata] thinking limited to 21942 of max_tokens 29256 so the answer has room ("answer_room": false in the config turns this off)
+[strata] done: 487 tokens in 3 s (198.7 tok/s) (stop, cancel=False), expert cache 91.6% hit (+3.4% of the routed experts over PCIe)
+[strata] thinking: 89 of budget 21942 (max 29256) tokens, 149.9 tok/s, 1 s
+[strata] thinking: 270 of budget 21942 (max 29256) tokens, 168.7 tok/s, 2 s
+[strata] thinking: 449 of budget 21942 (max 29256) tokens, 172.1 tok/s, 3 s
+[strata] thinking: 629 of budget 21942 (max 29256) tokens, 174.3 tok/s, 4 s
+[strata] thinking: 823 of budget 21942 (max 29256) tokens, 178.6 tok/s, 5 s
+[strata] thinking: 994 of budget 21942 (max 29256) tokens, 177.1 tok/s, 6 s
+[strata] thinking: 1194 of budget 21942 (max 29256) tokens, 180.6 tok/s, 7 s
+[strata] thinking: 1398 of budget 21942 (max 29256) tokens, 183.5 tok/s, 8 s
+[strata] thinking: 1581 of budget 21942 (max 29256) tokens, 183.1 tok/s, 9 s
+[strata] writing a tool call: edit: 1774 of max 29256 tokens, 183.4 tok/s, 10 s
+[strata] writing a tool call: edit: 2051 of max 29256 tokens, 192.2 tok/s, 11 s
+[strata] writing a tool call: edit: 2264 of max 29256 tokens, 193.9 tok/s, 12 s
+[strata] writing a tool call: edit: 2480 of max 29256 tokens, 195.6 tok/s, 13 s
+[strata] writing a tool call: edit: 2690 of max 29256 tokens, 196.6 tok/s, 14 s
+[strata] done: 2879 tokens in 15 s (198.7 tok/s) (stop, cancel=False), expert cache 92.0% hit (+3.6% of the routed experts over PCIe)
+[strata] reading the prompt: 43,986 of 43,990 tokens, 1 s so far
+[strata] thinking: 185 of budget 65306 (max 87074) tokens, 192.4 tok/s, 2 s
+[strata] thinking limited to 19755 of max_tokens 26339 so the answer has room ("answer_room": false in the config turns this off)
+[strata] thinking: 385 of budget 65306 (max 87074) tokens, 195.9 tok/s, 3 s
+[strata] thinking: 599 of budget 65306 (max 87074) tokens, 201.6 tok/s, 4 s
+[strata] thinking: 797 of budget 65306 (max 87074) tokens, 200.6 tok/s, 5 s
+[strata] thinking: 996 of budget 65306 (max 87074) tokens, 200.2 tok/s, 6 s
+[strata] thinking: 1195 of budget 65306 (max 87074) tokens, 199.7 tok/s, 7 s
+[strata] writing a tool call: terminal: 1396 of max 87074 tokens, 199.8 tok/s, 8 s
+[strata] done: 1479 tokens in 9 s (199.8 tok/s) (stop, cancel=False), expert cache 94.6% hit (+1.7% of the routed experts over PCIe)
+[strata] writing a tool call: edit: 91 of max 26339 tokens, 172.3 tok/s, 1 s
+[strata] writing a tool call: edit: 302 of max 26339 tokens, 196.8 tok/s, 2 s
+[strata] writing a tool call: edit: 561 of max 26339 tokens, 218.9 tok/s, 3 s
+[strata] writing a tool call: edit: 745 of max 26339 tokens, 209.0 tok/s, 4 s
+[strata] done: 846 tokens in 4 s (213.0 tok/s) (stop, cancel=False), expert cache 90.0% hit (+5.7% of the routed experts over PCIe)
+[strata] done: 4 tokens in 1 s (138.4 tok/s) (stop, cancel=False), expert cache 81.4% hit (+10.6% of the routed experts over PCIe)
