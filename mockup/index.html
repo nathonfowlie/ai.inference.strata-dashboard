@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STRATA · inference engine monitor — mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#030509;
+  --panel:rgba(9,14,26,.74);
+  --border:rgba(103,232,249,.10);
+  --border-hi:rgba(103,232,249,.30);
+  --text:#dbe7ff;
+  --muted:#71809f;
+  --dim:#39455e;
+  --cyan:#35e6ff;
+  --cyan-soft:rgba(53,230,255,.13);
+  --magenta:#ff4d9d;
+  --violet:#8b7bff;
+  --green:#3dffa9;
+  --amber:#ffc857;
+  --red:#ff6b6b;
+  --font-display:'Space Grotesk',system-ui,sans-serif;
+  --font-mono:'JetBrains Mono',ui-monospace,Consolas,monospace;
+  --r:10px;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{color-scheme:dark}
+body{
+  background:var(--bg);color:var(--text);
+  font:400 13px/1.45 var(--font-display);
+  min-height:100vh;overflow-x:hidden;
+}
+/* ---------- ambient background ---------- */
+.bg-grid,.bg-glow,.scanline{position:fixed;inset:0;pointer-events:none;z-index:0}
+.bg-grid{
+  background-image:linear-gradient(rgba(103,232,249,.033) 1px,transparent 1px),
+                   linear-gradient(90deg,rgba(103,232,249,.033) 1px,transparent 1px);
+  background-size:44px 44px;
+  -webkit-mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 78%);
+          mask-image:radial-gradient(ellipse 90% 70% at 50% 0%,#000 30%,transparent 78%);
+}
+.bg-glow{
+  background:radial-gradient(640px 420px at 10% -6%,rgba(53,230,255,.10),transparent 62%),
+             radial-gradient(760px 520px at 98% 106%,rgba(255,77,157,.07),transparent 60%);
+}
+.scanline{inset:auto 0 auto 0;height:150px;top:-20%;
+  background:linear-gradient(180deg,transparent,rgba(53,230,255,.05),transparent);
+  animation:sweep 9s linear infinite;}
+@keyframes sweep{from{top:-18%}to{top:112%}}
+
+/* ---------- shell ---------- */
+.shell{position:relative;z-index:1;max-width:1720px;margin:0 auto;padding:18px 22px 30px}
+
+/* ---------- topbar ---------- */
+header{
+  display:flex;align-items:center;gap:18px;flex-wrap:wrap;
+  padding:12px 16px;margin-bottom:14px;
+  border:1px solid var(--border);border-radius:var(--r);
+  background:var(--panel);backdrop-filter:blur(8px);
+}
+.brand{display:flex;align-items:center;gap:11px;min-width:230px}
+.brand .mark{
+  width:26px;height:26px;flex:none;transform:rotate(45deg);
+  border:1.5px solid var(--cyan);border-radius:5px;
+  box-shadow:0 0 12px rgba(53,230,255,.55),inset 0 0 8px rgba(53,230,255,.35);
+  position:relative;
+}
+.brand .mark::after{content:'';position:absolute;inset:7px;background:var(--cyan);border-radius:2px;
+  box-shadow:0 0 10px var(--cyan);animation:corePulse 2.4s ease-in-out infinite}
+@keyframes corePulse{0%,100%{opacity:.55}50%{opacity:1}}
+.brand h1{font:700 17px/1 var(--font-display);letter-spacing:.30em}
+.brand h1 span{color:var(--cyan)}
+.brand small{display:block;font:500 9px/1 var(--font-display);letter-spacing:.26em;color:var(--muted);margin-top:5px}
+.chips{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.chip{
+  font:500 10.5px/1 var(--font-mono);color:var(--muted);
+  border:1px solid var(--border);border-radius:6px;padding:6px 9px;
+  display:inline-flex;align-items:center;gap:7px;white-space:nowrap;
+}
+.chip b{color:var(--text);font-weight:500}
+.chip.model{color:var(--cyan);border-color:rgba(53,230,255,.25);background:var(--cyan-soft)}
+.mock-badge{
+  font:700 9px/1 var(--font-display);letter-spacing:.22em;color:#030509;
+  background:var(--amber);border-radius:5px;padding:5px 8px;
+}
+.spacer{flex:1}
+.live-chip{display:flex;align-items:center;gap:10px;min-width:280px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);flex:none;
+  animation:pulse 2s infinite}
+.dot.idle{background:var(--dim);animation:none}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(61,255,169,.45)}70%{box-shadow:0 0 0 9px rgba(61,255,169,0)}100%{box-shadow:0 0 0 0 rgba(61,255,169,0)}}
+.live-meta{flex:1;min-width:0}
+.live-phase{font:500 11px/1 var(--font-mono);color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.live-bar{height:3px;background:rgba(103,232,249,.10);border-radius:2px;margin-top:6px;overflow:hidden}
+.live-bar i{display:block;height:100%;width:0%;background:linear-gradient(90deg,var(--cyan),var(--violet));
+  border-radius:2px;transition:width .5s linear;box-shadow:0 0 8px rgba(53,230,255,.6)}
+.icon-btn{
+  width:34px;height:34px;border-radius:8px;border:1px solid var(--border);
+  background:transparent;color:var(--muted);cursor:pointer;font-size:15px;
+  display:grid;place-items:center;transition:.15s;
+}
+.icon-btn:hover{color:var(--cyan);border-color:var(--border-hi);box-shadow:0 0 10px rgba(53,230,255,.25)}
+.icon-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* ---------- grid ---------- */
+.grid{
+  display:grid;gap:14px;
+  grid-template-columns:300px minmax(0,1fr) 330px;
+  grid-template-areas:
+    "kpis  kpis   kpis"
+    "gpu   hero   cache"
+    "cpu   hero   cost"
+    "net   chart  cost"
+    "stream stream stream";
+}
+.kpis{grid-area:kpis}
+.p-gpu{grid-area:gpu}.p-cpu{grid-area:cpu}.p-net{grid-area:net}
+.p-hero{grid-area:hero}.p-chart{grid-area:chart}
+.p-cache{grid-area:cache}.p-cost{grid-area:cost}
+.p-stream{grid-area:stream}
+
+/* ---------- panels ---------- */
+.panel{
+  border:1px solid var(--border);border-radius:var(--r);
+  background:var(--panel);backdrop-filter:blur(8px);
+  padding:14px 16px;position:relative;overflow:hidden;
+  transition:border-color .25s;
+}
+.panel:hover{border-color:rgba(103,232,249,.20)}
+.panel::before{content:'';position:absolute;top:0;left:14px;right:14px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(103,232,249,.22),transparent)}
+.panel h2{
+  font:600 10px/1 var(--font-display);letter-spacing:.24em;text-transform:uppercase;
+  color:var(--muted);display:flex;align-items:center;gap:8px;margin-bottom:12px;
+}
+.panel h2::before{content:'';width:5px;height:5px;background:var(--cyan);
+  box-shadow:0 0 7px var(--cyan);flex:none}
+.panel h2 .aux{margin-left:auto;font:500 10px/1 var(--font-mono);letter-spacing:0;
+  text-transform:none;color:var(--dim)}
+
+/* ---------- KPI strip ---------- */
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}
+.kpi{border:1px solid var(--border);border-radius:var(--r);background:var(--panel);
+  backdrop-filter:blur(8px);padding:12px 14px;position:relative;overflow:hidden}
+.kpi .lbl{font:600 9px/1 var(--font-display);letter-spacing:.22em;color:var(--muted);text-transform:uppercase}
+.kpi .val{font:700 26px/1.1 var(--font-mono);margin-top:7px;font-variant-numeric:tabular-nums;
+  color:var(--text);text-shadow:0 0 18px rgba(53,230,255,.25)}
+.kpi .val em{font-style:normal;font-size:13px;color:var(--muted);font-weight:500}
+.kpi .sub{font:400 10px/1.3 var(--font-mono);color:var(--dim);margin-top:5px}
+.kpi canvas{position:absolute;right:0;bottom:0;width:100%;height:34px;opacity:.8;pointer-events:none}
+.kpi.accent .val{color:var(--cyan)}
+.kpi button.rate-link{
+  position:absolute;inset:0;background:transparent;border:0;cursor:pointer;color:transparent;
+}
+.kpi button.rate-link:hover{background:rgba(53,230,255,.05)}
+.kpi button.rate-link:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+
+/* ---------- hero: expert field ---------- */
+.p-hero{display:flex;flex-direction:column;min-height:520px}
+.hero-wrap{position:relative;flex:1;min-height:340px;border-radius:8px;overflow:hidden;
+  border:1px solid rgba(103,232,249,.08);background:rgba(3,6,12,.5)}
+#field{position:absolute;inset:0;width:100%;height:100%;display:block}
+.hero-overlay{position:absolute;inset:0;pointer-events:none;
+  display:flex;flex-direction:column;justify-content:space-between;padding:12px}
+.hero-top{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.hero-stat{background:rgba(3,6,12,.72);border:1px solid var(--border);border-radius:8px;
+  padding:8px 12px;backdrop-filter:blur(4px)}
+.hero-stat .n{font:700 20px/1 var(--font-mono);color:var(--cyan);font-variant-numeric:tabular-nums;
+  text-shadow:0 0 14px rgba(53,230,255,.5)}
+.hero-stat .n.mg{color:var(--magenta);text-shadow:0 0 14px rgba(255,77,157,.5)}
+.hero-stat .t{font:600 8.5px/1 var(--font-display);letter-spacing:.2em;color:var(--muted);
+  text-transform:uppercase;margin-top:5px}
+.hero-bottom{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.legend{display:flex;gap:12px;flex-wrap:wrap;background:rgba(3,6,12,.72);
+  border:1px solid var(--border);border-radius:8px;padding:7px 12px;backdrop-filter:blur(4px)}
+.legend span{display:inline-flex;align-items:center;gap:6px;font:500 9.5px/1 var(--font-mono);color:var(--muted)}
+.legend i{width:8px;height:8px;border-radius:2px;flex:none}
+.drafts{margin-left:auto;background:rgba(3,6,12,.72);border:1px solid var(--border);
+  border-radius:8px;padding:7px 12px;min-width:190px;backdrop-filter:blur(4px)}
+.drafts .t{font:600 8.5px/1 var(--font-display);letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.drafts .bar{height:4px;background:rgba(103,232,249,.12);border-radius:2px;margin-top:6px;overflow:hidden}
+.drafts .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));
+  box-shadow:0 0 8px rgba(139,123,255,.7);transition:width .6s}
+.drafts .n{font:500 10px/1 var(--font-mono);color:var(--text);margin-top:6px}
+
+/* ---------- generic rows / bars ---------- */
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.row .k{font:500 10px/1 var(--font-mono);color:var(--muted);width:74px;flex:none}
+.row .v{font:500 11px/1 var(--font-mono);color:var(--text);margin-left:auto;font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{flex:1;height:6px;background:rgba(103,232,249,.09);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,rgba(53,230,255,.55),var(--cyan));
+  box-shadow:0 0 8px rgba(53,230,255,.45);transition:width .6s ease}
+.bar.violet i{background:linear-gradient(90deg,rgba(139,123,255,.55),var(--violet));box-shadow:0 0 8px rgba(139,123,255,.45)}
+.bar.magenta i{background:linear-gradient(90deg,rgba(255,77,157,.55),var(--magenta));box-shadow:0 0 8px rgba(255,77,157,.45)}
+.bar.green i{background:linear-gradient(90deg,rgba(61,255,169,.5),var(--green));box-shadow:0 0 8px rgba(61,255,169,.4)}
+.bar.amber i{background:linear-gradient(90deg,rgba(255,200,87,.5),var(--amber));box-shadow:0 0 8px rgba(255,200,87,.4)}
+.hw-chip{font:500 9.5px/1 var(--font-mono);color:var(--dim);border:1px solid var(--border);
+  border-radius:5px;padding:4px 7px;margin-bottom:12px;display:inline-block}
+
+/* gauge */
+.gauge-wrap{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.gauge{position:relative;width:96px;height:96px;flex:none}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .track{fill:none;stroke:rgba(103,232,249,.10);stroke-width:7}
+.gauge .valc{fill:none;stroke:var(--cyan);stroke-width:7;stroke-linecap:round;
+  filter:drop-shadow(0 0 5px rgba(53,230,255,.7));transition:stroke-dashoffset .6s ease}
+.gauge .ctr{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.gauge .ctr b{font:700 21px/1 var(--font-mono);color:var(--text);font-variant-numeric:tabular-nums}
+.gauge .ctr small{display:block;font:600 8px/1 var(--font-display);letter-spacing:.18em;color:var(--muted);margin-top:4px}
+.gauge-side{flex:1;min-width:0}
+
+/* ---------- charts ---------- */
+.p-chart{min-height:230px;display:flex;flex-direction:column}
+.chart-wrap{position:relative;flex:1;min-height:170px}
+#chart{position:absolute;inset:0;width:100%;height:100%}
+.chart-legend{position:absolute;top:2px;right:6px;display:flex;gap:12px}
+.chart-legend span{font:500 9.5px/1 var(--font-mono);color:var(--muted);display:inline-flex;gap:5px;align-items:center}
+.chart-legend i{width:14px;height:2.5px;border-radius:2px}
+
+/* ---------- cache tiers ---------- */
+.tier{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;
+  background:rgba(3,6,12,.4);position:relative;overflow:hidden}
+.tier .th{display:flex;align-items:baseline;gap:8px}
+.tier .th b{font:700 11px/1 var(--font-display);letter-spacing:.14em}
+.tier .th .cap{font:500 10px/1 var(--font-mono);color:var(--muted);margin-left:auto}
+.tier .td{font:400 9.5px/1.5 var(--font-mono);color:var(--dim);margin-top:5px}
+.tier.vram{border-left:2px solid var(--cyan)}
+.tier.ram{border-left:2px solid var(--violet)}
+.tier.ssd{border-left:2px solid var(--dim);opacity:.55}
+.tier.vram b{color:var(--cyan)}.tier.ram b{color:var(--violet)}.tier.ssd b{color:var(--muted)}
+.tier .flow{position:absolute;right:10px;top:10px;width:5px;height:5px;border-radius:50%;
+  background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:flowDot 2.2s linear infinite}
+.tier.ram .flow{background:var(--violet);box-shadow:0 0 8px var(--violet);animation-delay:.7s}
+@keyframes flowDot{0%{opacity:0;transform:translateY(-4px)}25%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translateY(26px)}}
+
+/* ---------- cost panel ---------- */
+.cost-big{font:700 30px/1 var(--font-mono);color:var(--green);font-variant-numeric:tabular-nums;
+  text-shadow:0 0 20px rgba(61,255,169,.35);margin:4px 0 2px}
+.cost-sub{font:400 10px/1.5 var(--font-mono);color:var(--dim)}
+.cost-lines{margin-top:12px;border-top:1px dashed rgba(103,232,249,.14);padding-top:10px}
+.cost-lines .row{margin-bottom:7px}
+.rates-btn{margin-top:10px;width:100%;padding:9px;border-radius:8px;cursor:pointer;
+  border:1px solid rgba(53,230,255,.3);background:var(--cyan-soft);color:var(--cyan);
+  font:600 10px/1 var(--font-display);letter-spacing:.2em;text-transform:uppercase;transition:.15s}
+.rates-btn:hover{box-shadow:0 0 14px rgba(53,230,255,.35);background:rgba(53,230,255,.2)}
+.rates-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.note{font:400 9.5px/1.5 var(--font-mono);color:var(--dim);margin-top:10px}
+
+/* ---------- stream table ---------- */
+.p-stream{padding-bottom:8px}
+.table-wrap{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font:400 11px/1 var(--font-mono)}
+thead th{font:600 9px/1 var(--font-display);letter-spacing:.18em;text-transform:uppercase;
+  color:var(--dim);text-align:right;padding:6px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+thead th:first-child,tbody td:first-child{text-align:left}
+thead th:nth-child(2),tbody td:nth-child(2){text-align:left}
+tbody td{padding:7px 10px;text-align:right;color:var(--muted);border-bottom:1px solid rgba(103,232,249,.05);
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+tbody td b{color:var(--text);font-weight:500}
+tbody tr:hover td{background:rgba(53,230,255,.03)}
+tbody tr.flash td{animation:rowIn 1.2s ease}
+@keyframes rowIn{0%{background:rgba(53,230,255,.16)}100%{background:transparent}}
+.pill{display:inline-block;padding:3px 7px;border-radius:5px;font-size:9.5px;font-weight:500}
+.pill.stop{color:var(--green);background:rgba(61,255,169,.09);border:1px solid rgba(61,255,169,.25)}
+.pill.cancel{color:var(--amber);background:rgba(255,200,87,.09);border:1px solid rgba(255,200,87,.25)}
+.pill.length{color:var(--magenta);background:rgba(255,77,157,.09);border:1px solid rgba(255,77,157,.25)}
+.hit-hi{color:var(--green)}.hit-mid{color:var(--amber)}
+
+/* ---------- footer ---------- */
+footer{margin-top:16px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;
+  font:400 10px/1.5 var(--font-mono);color:var(--dim)}
+footer .sep{opacity:.4}
+
+/* ---------- dialog ---------- */
+dialog{
+  border:1px solid var(--border-hi);border-radius:12px;background:#0a101d;color:var(--text);
+  padding:22px;width:min(380px,92vw);box-shadow:0 0 60px rgba(53,230,255,.15);
+}
+dialog::backdrop{background:rgba(2,4,8,.7);backdrop-filter:blur(3px)}
+dialog h3{font:600 12px/1 var(--font-display);letter-spacing:.2em;text-transform:uppercase;color:var(--cyan);margin-bottom:16px}
+dialog label{display:block;font:500 10.5px/1 var(--font-mono);color:var(--muted);margin-bottom:14px}
+dialog input{
+  display:block;width:100%;margin-top:7px;padding:9px 11px;border-radius:8px;
+  border:1px solid var(--border);background:rgba(3,6,12,.6);color:var(--text);
+  font:500 13px/1 var(--font-mono);
+}
+dialog input:focus{outline:none;border-color:var(--cyan);box-shadow:0 0 10px rgba(53,230,255,.25)}
+dialog menu{display:flex;gap:10px;justify-content:flex-end;margin-top:18px}
+dialog button{padding:9px 16px;border-radius:8px;cursor:pointer;font:600 10px/1 var(--font-display);
+  letter-spacing:.16em;text-transform:uppercase;border:1px solid var(--border);background:transparent;color:var(--muted);transition:.15s}
+dialog button.primary{border-color:rgba(53,230,255,.4);background:var(--cyan-soft);color:var(--cyan)}
+dialog button:hover{border-color:var(--border-hi);color:var(--text)}
+dialog button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+
+/* ---------- responsive ---------- */
+@media (max-width:1280px){
+  .grid{grid-template-columns:280px minmax(0,1fr);
+    grid-template-areas:
+      "kpis kpis"
+      "gpu  hero"
+      "cpu  hero"
+      "net  chart"
+      "cache cost"
+      "stream stream";}
+  .kpis{grid-template-columns:repeat(3,1fr)}
+}
+@media (max-width:860px){
+  .grid{grid-template-columns:1fr;
+    grid-template-areas:"kpis" "hero" "chart" "gpu" "cpu" "net" "cache" "cost" "stream";}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .p-hero{min-height:420px}
+}
+@media (prefers-reduced-motion:reduce){
+  .scanline{display:none}
+  *{animation-duration:.001s !important;animation-iteration-count:1 !important;transition-duration:.001s !important}
+}
+</style>
+</head>
+<body>
+<div class="bg-grid"></div><div class="bg-glow"></div><div class="scanline"></div>
+
+<div class="shell">
+<header>
+  <div class="brand">
+    <div class="mark"></div>
+    <div>
+      <h1>STRA<span>TA</span></h1>
+      <small>INFERENCE ENGINE MONITOR</small>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip model" id="chipModel">qwen4-35b-a3b-ud-q4_k_xl</span>
+    <span class="chip">ctx <b>131,072</b></span>
+    <span class="chip">engine <b>0.1.84</b></span>
+    <span class="chip"><span class="dot" id="statusDot"></span> <b>loaded</b></span>
+    <span class="chip">up <b id="uptime">—</b></span>
+  </div>
+  <span class="mock-badge">MOCKUP</span>
+  <div class="spacer"></div>
+  <div class="live-chip">
+    <span class="dot idle" id="liveDot"></span>
+    <div class="live-meta">
+      <div class="live-phase" id="livePhase">idle — no in-flight request</div>
+      <div class="live-bar"><i id="liveBar"></i></div>
+    </div>
+  </div>
+  <button class="icon-btn" id="gearBtn" title="Cost rates" aria-label="Open cost rate settings">⚙</button>
+</header>
+
+<main class="grid">
+  <!-- KPI strip -->
+  <section class="kpis" aria-label="Key metrics">
+    <div class="kpi accent"><div class="lbl">Throughput</div><div class="val"><span id="kTok">—</span> <em>tok/s</em></div>
+      <div class="sub">session mean <span id="kTokMean">—</span></div><canvas id="sparkTok"></canvas></div>
+    <div class="kpi"><div class="lbl">TTFT</div><div class="val"><span id="kTtft">—</span> <em>s</em></div>
+      <div class="sub">first engine token</div><canvas id="sparkTtft"></canvas></div>
+    <div class="kpi"><div class="lbl">Expert hit</div><div class="val"><span id="kHit">—</span> <em>%</em></div>
+      <div class="sub">decode cache · PCIe <span id="kPcie">—</span>%</div><canvas id="sparkHit"></canvas></div>
+    <div class="kpi"><div class="lbl">Queue</div><div class="val" id="kQueue">—</div>
+      <div class="sub">waiting for a slot</div></div>
+    <div class="kpi" title="Engine counters reset on every restart — all-time totals (since first capture) accumulate collector-side, see REQUIREMENTS §2 / #2"><div class="lbl">Tokens served</div><div class="val"><span id="kTokens">—</span></div> <div class="sub">since launch · prompt <span id="kPrompt">—</span> · out <span id="kOut">—</span></div></div>
+    <div class="kpi"><div class="lbl">Est. cost</div><div class="val" id="kCost">—</div>
+      <div class="sub">$ / Mtok rates · click to edit</div>
+      <button class="rate-link" id="rateLink" aria-label="Edit cost rates"></button></div>
+  </section>
+
+  <!-- GPU -->
+  <section class="panel p-gpu">
+    <h2>GPU <span class="aux" id="gpuName">RTX 5080</span></h2>
+    <div class="gauge-wrap">
+      <div class="gauge" role="img" aria-label="GPU utilisation">
+        <svg viewBox="0 0 96 96"><circle class="track" cx="48" cy="48" r="41"></circle>
+        <circle class="valc" id="gaugeArc" cx="48" cy="48" r="41"></circle></svg>
+        <div class="ctr"><div><b id="gpuUtil">—</b><small>UTIL %</small></div></div>
+      </div>
+      <div class="gauge-side">
+        <div class="row"><span class="k">temp</span><div class="bar amber"><i id="bTemp"></i></div><span class="v" id="vTemp">—</span></div>
+        <div class="row"><span class="k">power</span><div class="bar"><i id="bPower"></i></div><span class="v" id="vPower">—</span></div>
+        <div class="row"><span class="k">vram</span><div class="bar magenta"><i id="bVram"></i></div><span class="v" id="vVram">—</span></div>
+      </div>
+    </div>
+    <div class="row"><span class="k">pcie rx</span><div class="bar violet"><i id="bPcieRx"></i></div><span class="v" id="vPcieRx">—</span></div>
+    <div class="row"><span class="k">pcie tx</span><div class="bar violet"><i id="bPcieTx"></i></div><span class="v" id="vPcieTx">—</span></div>
+    <span class="hw-chip">PCIe gen5 ×16 · bottleneck: none</span>
+  </section>
+
+  <!-- HERO: expert routing field -->
+  <section class="panel p-hero">
+    <h2>Expert routing field <span class="aux">10,240 experts · 4,200 resident · routing-pressure proxy</span></h2>
+    <div class="hero-wrap">
+      <canvas id="field"></canvas>
+      <div class="hero-overlay">
+        <div class="hero-top">
+          <div class="hero-stat"><div class="n" id="hHit">—</div><div class="t">decode hit rate</div></div>
+          <div class="hero-stat"><div class="n" id="hResident">4,200</div><div class="t">resident slots</div></div>
+          <div class="hero-stat"><div class="n mg" id="hPcie">—</div><div class="t">pcie fetches /s</div></div>
+        </div>
+        <div class="hero-bottom">
+          <div class="legend">
+            <span><i style="background:rgba(53,230,255,.75)"></i>resident</span>
+            <span><i style="background:#fff;box-shadow:0 0 6px #fff"></i>routed · hit</span>
+            <span><i style="background:var(--magenta);box-shadow:0 0 6px var(--magenta)"></i>routed · pcie miss</span>
+            <span><i style="background:#1e2c48"></i>evicted</span>
+          </div>
+          <div class="drafts">
+            <div class="t">Spec-decode drafts</div>
+            <div class="bar"><i id="draftBar" style="width:78%"></i></div>
+            <div class="n"><span id="draftAcc">368,168</span> / <span id="draftOff">472,024</span> accepted</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- CPU -->
+  <section class="panel p-cpu">
+    <h2>CPU / RAM <span class="aux">9950X3D</span></h2>
+    <div class="row"><span class="k">cpu</span><div class="bar"><i id="bCpu"></i></div><span class="v" id="vCpu">—</span></div>
+    <div class="row"><span class="k">ram</span><div class="bar violet"><i id="bRam"></i></div><span class="v" id="vRam">—</span></div>
+    <div class="row"><span class="k">disk r</span><div class="bar green"><i id="bDisk"></i></div><span class="v" id="vDisk">—</span></div>
+  </section>
+
+  <!-- NET -->
+  <section class="panel p-net">
+    <h2>Network <span class="aux">eth0 · psutil</span></h2>
+    <div class="row"><span class="k">rx</span><div class="bar green"><i id="bNetRx"></i></div><span class="v" id="vNetRx">—</span></div>
+    <div class="row"><span class="k">tx</span><div class="bar green"><i id="bNetTx"></i></div><span class="v" id="vNetTx">—</span></div>
+    <div class="note">NIC counters sampled in-engine via psutil (loopback + physical).</div>
+  </section>
+
+  <!-- Chart -->
+  <section class="panel p-chart">
+    <h2>Throughput <span class="aux">60-sample history · 1 Hz</span></h2>
+    <div class="chart-wrap">
+      <canvas id="chart"></canvas>
+      <div class="chart-legend">
+        <span><i style="background:var(--cyan)"></i>decode tok/s</span>
+        <span><i style="background:var(--violet)"></i>prefill tok/s</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- Cache tiers -->
+  <section class="panel p-cache">
+    <h2>Memory hierarchy</h2>
+    <div class="tier vram"><span class="flow"></span>
+      <div class="th"><b>VRAM</b><span class="cap">15.9 / 16.0 GiB</span></div>
+      <div class="td">KV resident 32,768 blocks (int8) · expert cache 8.17 GiB · arena 20 GiB</div>
+    </div>
+    <div class="tier ram"><span class="flow"></span>
+      <div class="th"><b>RAM</b><span class="cap" id="convCacheCap">4,864 MiB</span></div>
+      <div class="td">conversation cache · parked <span id="convParked">2</span> · evictions <span id="convEvict">66</span> · snapshot 1.65 GB</div>
+    </div>
+    <div class="tier ssd">
+      <div class="th"><b>SSD</b><span class="cap">disk tier off</span></div>
+      <div class="td">0 files · 0 MiB — KV streaming: <span id="kvStream">96.6%</span> of block reads hit VRAM</div>
+    </div>
+  </section>
+
+  <!-- Cost -->
+  <section class="panel p-cost">
+    <h2>Cost <span class="aux">notional</span></h2>
+    <div class="cost-big" id="costBig">$0.00</div>
+    <div class="cost-sub">since launch · local inference has no native billing</div>
+    <div class="cost-lines">
+      <div class="row"><span class="k">prompt</span><span class="v" id="costPromptTok">—</span><span class="v" id="costPromptUsd">—</span></div>
+      <div class="row"><span class="k">output</span><span class="v" id="costOutTok">—</span><span class="v" id="costOutUsd">—</span></div>
+      <div class="row"><span class="k">rates</span><span class="v" id="costRates">—</span></div>
+    </div>
+    <button class="rates-btn" id="ratesBtn">Set $ / Mtok rates</button>
+    <div class="note">Rates are yours to define — cost is token totals × rate, computed client-side.</div>
+  </section>
+
+  <!-- Request stream -->
+  <section class="panel p-stream">
+    <h2>Request stream <span class="aux">newest first · last 12</span></h2>
+    <div class="table-wrap">
+      <table aria-label="Recent requests">
+        <thead><tr>
+          <th>time</th><th>id</th><th>prompt</th><th>reused</th><th>out</th>
+          <th>ttft</th><th>decode</th><th>hit</th><th>drafts</th><th>finish</th>
+        </tr></thead>
+        <tbody id="streamBody"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <span>MOCKUP — simulated telemetry anchored to a real /metrics capture (docs/capture/)</span>
+  <span class="sep">·</span>
+  <span>no live endpoints wired</span>
+  <span class="sep">·</span>
+  <span>Strata Dashboard v0-mock</span>
+</footer>
+</div>
+
+<dialog id="ratesDlg">
+  <h3>Cost rates</h3>
+  <label>Prompt — $ per Mtok
+    <input type="number" id="inPrompt" step="0.01" min="0">
+  </label>
+  <label>Output — $ per Mtok
+    <input type="number" id="inOutput" step="0.01" min="0">
+  </label>
+  <menu>
+    <button type="button" id="ratesCancel">Cancel</button>
+    <button type="button" class="primary" id="ratesSave">Save</button>
+  </menu>
+</dialog>
+
+<script>
+'use strict';
+/* ============================================================
+   STRATA dashboard mockup — all telemetry is simulated.
+   Anchor values come from docs/capture/metrics-snapshot.json.
+   ============================================================ */
+const RM = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.min(b,Math.max(a,v));
+const walk = (v,step,a,b)=>clamp(v+(Math.random()-.5)*2*step,a,b);
+const fmt = n=>Math.round(n).toLocaleString('en-US');
+const fmtF = (n,d=1)=>n.toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const GB = 1e9, MiB = 1048576;
+
+/* ---------- anchors (real capture) ---------- */
+const A = {
+  model:'qwen4-35b-a3b-ud-q4_k_xl', experts:10240, resident:4200,
+  gpuMemTotal:17094934528, ramTotal:44175175680,
+  promptTokens:12571741, outputTokens:588490, reused:9409728,
+  draftsOff:472024, draftsAcc:368168, requests:211,
+  pcieRx:3486.8, pcieTx:610.0, convBytes:3010748704,
+};
+
+/* ---------- state ---------- */
+const S = {
+  tokS:176, ttft:1.4, hit:0.897, pciePct:2.7, queue:1,
+  gpuUtil:98, gpuTemp:57, gpuPower:185, gpuMemUsed:15875903488,
+  cpu:52, ramUsed:31300685824, diskRead:1.7,
+  pcieRx:A.pcieRx, pcieTx:A.pcieTx, netRx:0.06, netTx:0.06,
+  promptTokens:A.promptTokens, outputTokens:A.outputTokens,
+  draftsOff:A.draftsOff, draftsAcc:A.draftsAcc, requests:A.requests,
+  uptime:2*3600+14*60+33,
+};
+const HIST = { tokS:[], prefill:[], gpu:[], hit:[], ttft:[] };
+(function seedHist(){
+  for(let i=0;i<60;i++){
+    HIST.tokS.push(clamp(150+Math.sin(i/7)*38+(Math.random()-.5)*30,60,240));
+    HIST.prefill.push(i%9<2? 5200+Math.random()*2200 : Math.random()*400);
+    HIST.gpu.push(clamp(80+Math.sin(i/5)*14+(Math.random()-.5)*10,40,100));
+    HIST.hit.push(clamp(0.88+(Math.random()-.5)*0.05,0.8,0.97));
+    HIST.ttft.push(clamp(1.4+(Math.random()-.5)*1.2,0.5,4));
+  }
+})();
+
+/* ---------- rates / cost ---------- */
+let rates = {prompt:0.50, output:2.00};
+try{ const r=JSON.parse(localStorage.getItem('strata-mockup-rates')); if(r&&r.prompt!=null) rates=r; }catch(e){}
+function cost(){ return S.promptTokens/1e6*rates.prompt + S.outputTokens/1e6*rates.output; }
+
+/* ---------- live request simulation ---------- */
+const PHASES = ['reading the prompt','thinking','writing a tool call: terminal','answering'];
+let live = null;
+function startLive(){
+  const prompt = 6000+Math.floor(Math.random()*89000);
+  const reused = Math.floor(prompt*Math.random()*0.9);
+  live = {
+    phase:'reading the prompt', t:0,
+    prompt, reused, read:reused,
+    preRate:Math.max(600,(prompt-reused)/5),
+    thinkDur:2+Math.floor(Math.random()*3),
+    out:100+Math.floor(Math.random()*1100), gen:0,
+    max:87872, started:Date.now(),
+  };
+  S.queue = Math.random()<0.3 ? 1+Math.floor(Math.random()*2) : 0;
+}
+function stepLive(){
+  if(!live){ if(Math.random()<0.03) startLive(); return; }
+  live.t++;
+  if(live.phase==='reading the prompt'){
+    live.read = Math.min(live.prompt, live.read+live.preRate);
+    if(live.read>=live.prompt){ live.phase='thinking'; live.t=0; }
+  } else if(live.phase==='thinking'){
+    if(live.t>=live.thinkDur){ live.phase = Math.random()<0.6 ? 'writing a tool call: terminal' : 'answering'; live.t=0; }
+  } else if(live.phase==='writing a tool call: terminal'){
+    if(live.t>=2){ live.phase='answering'; live.t=0; }
+  } else if(live.phase==='answering'){
+    live.gen += Math.round(S.tokS*(0.8+Math.random()*0.4));
+    if(live.gen>=live.out) finishLive();
+  }
+}
+function finishLive(){
+  const ttft = (live.prompt-live.reused)/6300 + 0.4 + Math.random()*0.8;
+  const hit = clamp(0.85+Math.random()*0.11,0,0.99);
+  const off = Math.floor(live.out*0.7), acc = Math.floor(off*(0.7+Math.random()*0.2));
+  const finish = Math.random()<0.92?'stop':(Math.random()<0.6?'cancel':'length');
+  addRow({
+    time:new Date(), id:Math.random().toString(16).slice(2,14),
+    prompt:live.prompt, reused:live.reused, out:live.out,
+    ttft, decode:S.tokS*(0.85+Math.random()*0.3), hit, off, acc, finish,
+  });
+  S.promptTokens+=live.prompt; S.outputTokens+=live.out;
+  S.draftsOff+=off; S.draftsAcc+=acc; S.requests++;
+  S.ttft = walk(ttft,0.3,0.5,6);
+  live=null; S.queue=0;
+}
+
+/* ---------- request stream table ---------- */
+const streamBody = $('streamBody');
+function rowHTML(r){
+  const hitCls = r.hit>=0.9?'hit-hi':'hit-mid';
+  const reusePct = r.prompt? Math.round(r.reused/r.prompt*100):0;
+  return `<td>${r.time.toTimeString().slice(0,8)}</td>`+
+    `<td><b>${r.id}</b></td>`+
+    `<td>${fmt(r.prompt)}</td>`+
+    `<td>${fmt(r.reused)} <span style="color:var(--dim)">(${reusePct}%)</span></td>`+
+    `<td>${fmt(r.out)}</td>`+
+    `<td>${fmtF(r.ttft,2)}s</td>`+
+    `<td><b>${fmtF(r.decode,0)}</b> tok/s</td>`+
+    `<td class="${hitCls}">${fmtF(r.hit*100,1)}%</td>`+
+    `<td>${fmt(acc2(r))}</td>`+
+    `<td><span class="pill ${r.finish}">${r.finish}</span></td>`;
+}
+function acc2(r){ return r.acc; }
+function addRow(r, flash){
+  const tr=document.createElement('tr');
+  tr.innerHTML=rowHTML(r);
+  if(flash&&!RM) tr.classList.add('flash');
+  streamBody.prepend(tr);
+  while(streamBody.children.length>12) streamBody.lastChild.remove();
+}
+(function seedRows(){
+  const now=Date.now();
+  for(let i=8;i>=1;i--){
+    const prompt=6000+Math.floor(Math.random()*89000);
+    const reused=Math.floor(prompt*Math.random()*0.9);
+    const out=100+Math.floor(Math.random()*1100);
+    const off=Math.floor(out*0.7);
+    addRow({
+      time:new Date(now-i*47000), id:Math.random().toString(16).slice(2,14),
+      prompt, reused, out,
+      ttft:(prompt-reused)/6300+0.4+Math.random()*0.8,
+      decode:140+Math.random()*95, hit:0.85+Math.random()*0.11,
+      off, acc:Math.floor(off*(0.7+Math.random()*0.2)),
+      finish:Math.random()<0.92?'stop':(Math.random()<0.6?'cancel':'length'),
+    });
+  }
+})();
+
+/* ---------- expert routing field ---------- */
+const COLS=128, ROWS=80, TOTAL=COLS*ROWS;
+const fieldCv=$('field'), fieldCtx=fieldCv.getContext('2d');
+let fieldStatic=null, dpr=1;
+const resident=new Set();
+(function buildResident(){
+  const clusters=[];
+  while(resident.size<A.resident){
+    let cx,cy;
+    if(clusters.length&&Math.random()<0.75){ const c=clusters[Math.floor(Math.random()*clusters.length)]; cx=c[0]; cy=c[1]; }
+    else { cx=Math.floor(Math.random()*COLS); cy=Math.floor(Math.random()*ROWS); clusters.push([cx,cy]); }
+    for(let k=0;k<70&&resident.size<A.resident;k++){
+      const x=clamp(cx+Math.floor((Math.random()-.5)*9),0,COLS-1);
+      const y=clamp(cy+Math.floor((Math.random()-.5)*7),0,ROWS-1);
+      resident.add(y*COLS+x);
+    }
+  }
+})();
+const residentArr=[...resident];
+const nonResidentArr=[]; for(let i=0;i<TOTAL;i++) if(!resident.has(i)) nonResidentArr.push(i);
+const heat=new Float32Array(TOTAL);
+for(const i of residentArr) heat[i]=Math.random();
+
+const pulses=[]; let spawnAcc=0;
+function fitField(){
+  const r=fieldCv.parentElement.getBoundingClientRect();
+  dpr=window.devicePixelRatio||1;
+  fieldCv.width=Math.max(2,Math.round(r.width*dpr));
+  fieldCv.height=Math.max(2,Math.round(r.height*dpr));
+  buildFieldStatic(r.width,r.height);
+}
+function buildFieldStatic(w,h){
+  fieldStatic=document.createElement('canvas');
+  fieldStatic.width=Math.max(2,Math.round(w*dpr)); fieldStatic.height=Math.max(2,Math.round(h*dpr));
+  const c=fieldStatic.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0);
+  c.clearRect(0,0,w,h);
+  const cw=w/COLS, ch=h/ROWS, pad=Math.min(cw,ch)*0.22, s=Math.min(cw,ch)-pad;
+  for(let i=0;i<TOTAL;i++){
+    const x=(i%COLS)*cw+pad/2, y=((i/COLS)|0)*ch+pad/2;
+    if(resident.has(i)){
+      c.fillStyle=`rgba(53,230,255,${0.18+heat[i]*0.55})`;
+      c.fillRect(x,y,s,s);
+    } else {
+      c.fillStyle='rgba(30,44,72,0.30)';
+      c.fillRect(x,y,s,s);
+    }
+  }
+}
+let lastFrame=performance.now();
+function frame(now){
+  const dt=Math.min(0.1,(now-lastFrame)/1000); lastFrame=now;
+  const w=fieldCv.width/dpr, h=fieldCv.height/dpr;
+  if(w<4){ requestAnimationFrame(frame); return; }
+  const c=fieldCtx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,fieldCv.width,fieldCv.height);
+  c.setTransform(dpr,0,0,dpr,0,0);
+  if(fieldStatic) c.drawImage(fieldStatic,0,0,w,h);
+  if(!RM){
+    // spawn routing pulses proportional to throughput
+    spawnAcc += dt*(8+S.tokS/9);
+    while(spawnAcc>=1){
+      spawnAcc--;
+      const hit=Math.random()<S.hit;
+      const arr=hit?residentArr:nonResidentArr;
+      pulses.push({i:arr[Math.floor(Math.random()*arr.length)],t0:now,life:480+Math.random()*420,hit});
+    }
+    // draw pulses
+    const cw=w/COLS, ch=h/ROWS, pad=Math.min(cw,ch)*0.22, s=Math.min(cw,ch)-pad;
+    for(let k=pulses.length-1;k>=0;k--){
+      const p=pulses[k], age=(now-p.t0)/p.life;
+      if(age>=1){ pulses.splice(k,1); continue; }
+      const a=1-age;
+      const x=(p.i%COLS)*cw+pad/2-1, y=((p.i/COLS)|0)*ch+pad/2-1;
+      const col=p.hit?'53,230,255':'255,77,157';
+      c.shadowColor=`rgba(${col},${a})`; c.shadowBlur=11*a;
+      c.fillStyle=p.hit?`rgba(255,255,255,${0.9*a})`:`rgba(${col},${0.85*a})`;
+      c.fillRect(x,y,s+2,s+2);
+    }
+    c.shadowBlur=0;
+    // sweep line
+    const sx=((now/7000)%1)*w;
+    const g=c.createLinearGradient(sx-70,0,sx,0);
+    g.addColorStop(0,'rgba(53,230,255,0)'); g.addColorStop(1,'rgba(53,230,255,0.09)');
+    c.fillStyle=g; c.fillRect(sx-70,0,70,h);
+    c.fillStyle='rgba(53,230,255,0.30)'; c.fillRect(sx,0,1.4,h);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- throughput chart ---------- */
+const chartCv=$('chart'), chartCtx=chartCv.getContext('2d');
+function fitChart(){
+  const r=chartCv.parentElement.getBoundingClientRect();
+  chartCv.width=Math.max(2,Math.round(r.width*dpr));
+  chartCv.height=Math.max(2,Math.round(r.height*dpr));
+}
+function drawChart(){
+  const w=chartCv.width/dpr, h=chartCv.height/dpr;
+  const c=chartCtx; c.setTransform(1,0,0,1,0,0); c.clearRect(0,0,chartCv.width,chartCv.height);
+  c.setTransform(dpr,0,0,dpr,0,0);
+  if(w<10) return;
+  const pl=36,pr=46,pt=14,pb=18, iw=w-pl-pr, ih=h-pt-pb;
+  // grid
+  c.strokeStyle='rgba(103,232,249,0.07)'; c.lineWidth=1;
+  c.font='9px "JetBrains Mono",monospace'; c.fillStyle='rgba(113,128,159,0.75)';
+  for(let i=0;i<=4;i++){
+    const y=pt+ih*i/4;
+    c.beginPath(); c.moveTo(pl,y); c.lineTo(pl+iw,y); c.stroke();
+    c.textAlign='right'; c.fillText(String(300-300*i/4),pl-6,y+3);
+    c.textAlign='left'; c.fillText(String(8-2*i)+'k',pl+iw+6,y+3);
+  }
+  const X=i=>pl+iw*i/(HIST.tokS.length-1);
+  const Ytok=v=>pt+ih*(1-clamp(v,0,300)/300);
+  const Ypre=v=>pt+ih*(1-clamp(v,0,8000)/8000);
+  // prefill (violet)
+  c.beginPath();
+  HIST.prefill.forEach((v,i)=>{ const x=X(i),y=Ypre(v); i?c.lineTo(x,y):c.moveTo(x,y); });
+  c.strokeStyle='rgba(139,123,255,0.85)'; c.lineWidth=1.3; c.stroke();
+  // tok/s area
+  const grad=c.createLinearGradient(0,pt,0,pt+ih);
+  grad.addColorStop(0,'rgba(53,230,255,0.28)'); grad.addColorStop(1,'rgba(53,230,255,0)');
+  c.beginPath();
+  HIST.tokS.forEach((v,i)=>{ const x=X(i),y=Ytok(v); i?c.lineTo(x,y):c.moveTo(x,y); });
+  c.strokeStyle='#35e6ff'; c.lineWidth=1.6;
+  c.shadowColor='rgba(53,230,255,0.5)'; c.shadowBlur=6; c.stroke(); c.shadowBlur=0;
+  c.lineTo(X(HIST.tokS.length-1),pt+ih); c.lineTo(X(0),pt+ih); c.closePath();
+  c.fillStyle=grad; c.fill();
+  // current value tags
+  c.textAlign='left';
+  c.fillStyle='#35e6ff'; c.font='700 10px "JetBrains Mono",monospace';
+  c.fillText(fmtF(S.tokS,0)+' tok/s',pl+4,pt+10);
+  c.fillStyle='rgba(139,123,255,0.9)'; c.font='500 9px "JetBrains Mono",monospace';
+  const lastPre=HIST.prefill[HIST.prefill.length-1];
+  if(lastPre>500) c.fillText(fmtF(lastPre,0)+' prefill',pl+4,pt+22);
+}
+
+/* ---------- KPI sparklines ---------- */
+function spark(cvId,arr,color){
+  const cv=$(cvId); if(!cv) return;
+  const r=cv.getBoundingClientRect(); if(r.width<4) return;
+  cv.width=Math.round(r.width*dpr); cv.height=Math.round(r.height*dpr);
+  const c=cv.getContext('2d'); c.setTransform(dpr,0,0,dpr,0,0);
+  c.clearRect(0,0,r.width,r.height);
+  const mn=Math.min(...arr), mx=Math.max(...arr), span=(mx-mn)||1;
+  c.beginPath();
+  arr.forEach((v,i)=>{
+    const x=r.width*i/(arr.length-1), y=r.height-3-(r.height-8)*((v-mn)/span);
+    i?c.lineTo(x,y):c.moveTo(x,y);
+  });
+  c.strokeStyle=color; c.lineWidth=1.2; c.globalAlpha=0.85; c.stroke(); c.globalAlpha=1;
+}
+
+/* ---------- DOM update (1 Hz) ---------- */
+const GAUGE_C=2*Math.PI*41;
+$('gaugeArc').style.strokeDasharray=GAUGE_C;
+function setBar(id,pct){ $(id).style.width=clamp(pct,0,100)+'%'; }
+function tick(){
+  // walkers
+  const prefilling = live&&live.phase==='reading the prompt';
+  S.tokS = prefilling? walk(S.tokS,8,90,240) : walk(S.tokS,10,120,235);
+  S.hit = walk(S.hit,0.006,0.82,0.965);
+  S.pciePct = clamp((1-S.hit)*100*0.28,0.4,9);
+  S.gpuUtil = walk(S.gpuUtil,5,55,99);
+  S.gpuTemp = clamp(S.gpuTemp+(S.gpuUtil-75)*0.03+(Math.random()-.5),48,76);
+  S.gpuPower = 55+S.gpuUtil*1.35+Math.random()*8;
+  S.gpuMemUsed = clamp(S.gpuMemUsed+(Math.random()-.5)*8e7,14.2e9,16.2e9);
+  S.cpu = walk(S.cpu,7,18,72);
+  S.ramUsed = clamp(S.ramUsed+(Math.random()-.5)*3e8,27e9,34e9);
+  S.diskRead = Math.max(0,S.diskRead+(Math.random()-.5)*0.6);
+  const preRate = prefilling? 5200+Math.random()*2300 : HIST.prefill[HIST.prefill.length-1]*0.55;
+  S.pcieRx += prefilling? Math.random()*14 : Math.random()*0.4;
+  S.pcieTx += Math.random()*1.2;
+  S.netRx = walk(S.netRx,0.05,0.01,1.4);
+  S.netTx = walk(S.netTx,0.05,0.01,1.4);
+  S.uptime++;
+  // history
+  HIST.tokS.push(S.tokS); HIST.tokS.shift();
+  HIST.prefill.push(prefilling?preRate:Math.max(0,preRate)); HIST.prefill.shift();
+  HIST.gpu.push(S.gpuUtil); HIST.gpu.shift();
+  HIST.hit.push(S.hit); HIST.hit.shift();
+  HIST.ttft.push(S.ttft); HIST.ttft.shift();
+  stepLive();
+  render();
+}
+function render(){
+  // topbar
+  $('uptime').textContent=fmtUptime(S.uptime);
+  const dot=$('liveDot'), ph=$('livePhase'), bar=$('liveBar');
+  if(live){
+    dot.classList.remove('idle');
+    ph.textContent=live.phase+(live.phase==='answering'?` — ${fmt(live.gen)} / ${fmt(live.out)} tok`:'');
+    let p=0;
+    if(live.phase==='reading the prompt') p=live.read/live.prompt*100;
+    else if(live.phase==='answering') p=live.gen/live.out*100;
+    else p=100;
+    bar.style.width=clamp(p,0,100)+'%';
+  } else {
+    dot.classList.add('idle');
+    ph.textContent='idle — no in-flight request';
+    bar.style.width='0%';
+  }
+  // KPIs
+  $('kTok').textContent=fmtF(S.tokS,0);
+  $('kTokMean').textContent=fmtF(HIST.tokS.reduce((a,b)=>a+b,0)/60,1);
+  $('kTtft').textContent=fmtF(S.ttft,2);
+  $('kHit').textContent=fmtF(S.hit*100,1);
+  $('kPcie').textContent=fmtF(S.pciePct,1);
+  $('kQueue').textContent=S.queue;
+  $('kTokens').textContent=fmtM((S.promptTokens+S.outputTokens)/1e6)+'M';
+  $('kPrompt').textContent=fmtM(S.promptTokens/1e6)+'M';
+  $('kOut').textContent=fmtM(S.outputTokens/1e6)+'M';
+  $('kCost').textContent='$'+fmtF(cost(),2);
+  spark('sparkTok',HIST.tokS,'rgba(53,230,255,0.8)');
+  spark('sparkTtft',HIST.ttft,'rgba(255,200,87,0.8)');
+  spark('sparkHit',HIST.hit,'rgba(61,255,169,0.8)');
+  // GPU
+  $('gpuUtil').textContent=Math.round(S.gpuUtil);
+  $('gaugeArc').style.strokeDashoffset=GAUGE_C*(1-S.gpuUtil/100);
+  setBar('bTemp',S.gpuTemp/100*100); $('vTemp').textContent=Math.round(S.gpuTemp)+'°C';
+  setBar('bPower',S.gpuPower/300*100); $('vPower').textContent=fmtF(S.gpuPower,0)+' W';
+  setBar('bVram',S.gpuMemUsed/A.gpuMemTotal*100);
+  $('vVram').textContent=fmtF(S.gpuMemUsed/GB,1)+'/'+fmtF(A.gpuMemTotal/GB,1)+' G';
+  setBar('bPcieRx',clamp(S.pcieRx/8000*100,0,100)); $('vPcieRx').textContent=fmtF(S.pcieRx,0)+' MB';
+  setBar('bPcieTx',clamp(S.pcieTx/2000*100,0,100)); $('vPcieTx').textContent=fmtF(S.pcieTx,0)+' MB';
+  // CPU/RAM
+  setBar('bCpu',S.cpu); $('vCpu').textContent=fmtF(S.cpu,0)+'%';
+  setBar('bRam',S.ramUsed/A.ramTotal*100);
+  $('vRam').textContent=fmtF(S.ramUsed/GB,1)+'/'+fmtF(A.ramTotal/GB,1)+' G';
+  setBar('bDisk',clamp(S.diskRead/20*100,0,100)); $('vDisk').textContent=fmtF(S.diskRead,1)+' MB';
+  // NET
+  setBar('bNetRx',clamp(S.netRx/2*100,0,100)); $('vNetRx').textContent=fmtF(S.netRx,2)+' MB/s';
+  setBar('bNetTx',clamp(S.netTx/2*100,0,100)); $('vNetTx').textContent=fmtF(S.netTx,2)+' MB/s';
+  // hero overlay
+  $('hHit').textContent=fmtF(S.hit*100,1)+'%';
+  $('hPcie').textContent=fmtF(2+Math.random()*6,1);
+  $('draftBar').style.width=fmtF(S.draftsAcc/S.draftsOff*100,1)+'%';
+  $('draftAcc').textContent=fmt(S.draftsAcc);
+  $('draftOff').textContent=fmt(S.draftsOff);
+  // cache tiers
+  $('convParked').textContent=2;
+  $('kvStream').textContent=fmtF(96+Math.random()*1.5,1)+'%';
+  // cost
+  $('costBig').textContent='$'+fmtF(cost(),2);
+  $('costPromptTok').textContent=fmtM(S.promptTokens/1e6)+'M tok';
+  $('costPromptUsd').textContent='$'+fmtF(S.promptTokens/1e6*rates.prompt,2);
+  $('costOutTok').textContent=fmtM(S.outputTokens/1e6)+'M tok';
+  $('costOutUsd').textContent='$'+fmtF(S.outputTokens/1e6*rates.output,2);
+  $('costRates').textContent='$'+fmtF(rates.prompt,2)+' / $'+fmtF(rates.output,2);
+  drawChart();
+}
+function fmtM(v){ return v>=10?v.toFixed(1):v.toFixed(2); }
+function fmtUptime(s){
+  const h=Math.floor(s/3600), m=Math.floor(s%3600/60), ss=s%60;
+  return (h?h+'h ':'')+m+'m '+ss+'s';
+}
+
+/* ---------- settings dialog ---------- */
+const dlg=$('ratesDlg');
+function openRates(){
+  $('inPrompt').value=rates.prompt; $('inOutput').value=rates.output;
+  dlg.showModal();
+}
+$('gearBtn').addEventListener('click',openRates);
+$('ratesBtn').addEventListener('click',openRates);
+$('rateLink').addEventListener('click',openRates);
+$('ratesCancel').addEventListener('click',()=>dlg.close());
+$('ratesSave').addEventListener('click',()=>{
+  const p=parseFloat($('inPrompt').value), o=parseFloat($('inOutput').value);
+  if(isFinite(p)&&p>=0) rates.prompt=p;
+  if(isFinite(o)&&o>=0) rates.output=o;
+  try{ localStorage.setItem('strata-mockup-rates',JSON.stringify(rates)); }catch(e){}
+  dlg.close(); render();
+});
+
+/* ---------- boot ---------- */
+function fitAll(){ fitField(); fitChart(); }
+window.addEventListener('resize',()=>{ fitAll(); render(); });
+fitAll(); render();
+requestAnimationFrame(frame);
+setInterval(tick,1000);
+</script>
+</body>
+</html>
