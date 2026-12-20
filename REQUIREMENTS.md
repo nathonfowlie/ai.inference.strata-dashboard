@@ -45,8 +45,10 @@ id, time, duration_s, finish (stop/cancel/…), prompt_tokens, reused, output_to
 ### `conversation_cache`
 enabled, budget_mib, slots, parked, bytes, evictions, parks, restores, last_event/last_tokens/last_at, refused (+total), disk tier (files/mib/writes/reads), requests, requests_reused, reused_tokens, prompt_tokens.
 
-### `totals` — cumulative since boot
+### `totals` — cumulative since engine boot (per launch, not persistent)
 since (epoch), requests, prompt_tokens, reused, output_tokens, prompt_ms, decode_ms, drafts_offered, drafts_accepted, tool_calls_unread.
+
+**Verified 2026-12-21:** the counters live only in the engine process and reset on every restart — `totals.since` tracks the current launch, the engine log shows 20+ restarts since Dec 16, no metrics state file exists on disk, and live counters were observed *lower* a day after a larger snapshot (188 vs 211 requests). "All-time since first capture" totals must therefore be accumulated **collector-side**: persist deltas across restarts and roll over when `since` jumps forward or `requests` decreases (#2). The append-only engine log could back-fill history, but log parsing is fragile; polling + a local store is the robust path.
 
 ### `hardware` — live telemetry
 gpu_util, gpu_mem_used/total, gpu_temp, gpu_power/limit, gpu_pcie_gen/width (+max), gpu_pcie_rx_mb/tx_mb, cpu, ram_used/total, disk_read_mb/disk_write_mb, tok_s, tok_s_mean, prefill_tok_s_mean.
@@ -78,6 +80,7 @@ Control-plane events; crash traces (e.g. fatal Python errors) → error-rate sig
 | Requirement | Available? | Source |
 |---|---|---|
 | Token usage | ✅ | `totals`, `requests[]`, logs |
+| Cumulative totals since first capture | ⚠️ collector-side | engine `totals` reset per launch (verified 2026-12-21); collector persists deltas across restarts (#2) |
 | Latency | ✅ | `first_engine_token_s` (TTFT), `prompt_ms`, `decode_ms`, `duration_s` |
 | GPU utilisation | ✅ | `hardware.gpu_util`, mem, temp, power |
 | CPU utilisation | ✅ | `hardware.cpu` |
