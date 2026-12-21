@@ -1,0 +1,10 @@
+.git
+.gitignore
+docs/
+mockup/
+tests/
+__pycache__/
+*.pyc
+*.md
+*.png
+collector.db*
