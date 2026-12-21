@@ -267,6 +267,7 @@ tbody tr.flash td{animation:rowIn 1.2s ease}
 .pill.stop{color:var(--green);background:rgba(61,255,169,.09);border:1px solid rgba(61,255,169,.25)}
 .pill.cancel{color:var(--amber);background:rgba(255,200,87,.09);border:1px solid rgba(255,200,87,.25)}
 .pill.length{color:var(--magenta);background:rgba(255,77,157,.09);border:1px solid rgba(255,77,157,.25)}
+.pill.error{color:var(--red);background:rgba(255,107,107,.10);border:1px solid rgba(255,107,107,.28)}
 .hit-hi{color:var(--green)}.hit-mid{color:var(--amber)}
 
 /* ---------- footer ---------- */
@@ -476,7 +477,7 @@ dialog button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 
   <!-- Request stream -->
   <section class="panel p-stream">
-    <h2>Request stream <span class="aux">newest first · last 12</span></h2>
+    <h2>Request stream <span class="aux">newest first · last 12</span> <span class="aux" id="errChip" title="Requests finishing in error among the visible rows — error-rate signal (REQUIREMENTS §4)">errors 0/12</span></h2>
     <div class="table-wrap">
       <table aria-label="Recent requests">
         <thead><tr>
@@ -631,6 +632,9 @@ function addRow(r, flash){
   if(flash&&!RM) tr.classList.add('flash');
   streamBody.prepend(tr);
   while(streamBody.children.length>12) streamBody.lastChild.remove();
+  const errs=Array.prototype.filter.call(streamBody.children,tr=>tr.querySelector('.pill.error')).length;
+  const chip=document.getElementById('errChip');
+  if(chip) chip.textContent='errors '+errs+'/'+streamBody.children.length;
 }
 (function seedRows(){
   const now=Date.now();
@@ -645,7 +649,7 @@ function addRow(r, flash){
       ttft:(prompt-reused)/6300+0.4+Math.random()*0.8,
       decode:140+Math.random()*95, hit:0.85+Math.random()*0.11,
       off, acc:Math.floor(off*(0.7+Math.random()*0.2)),
-      finish:Math.random()<0.92?'stop':(Math.random()<0.6?'cancel':'length'),
+      finish:(()=>{const r=Math.random();return r<0.88?'stop':r<0.94?'cancel':r<0.97?'length':'error'})(),
     });
   }
 })();
