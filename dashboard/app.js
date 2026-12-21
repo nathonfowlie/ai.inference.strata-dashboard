@@ -1,0 +1,260 @@
+'use strict';
+/* Strata dashboard — live wiring. Polls the local backend only
+   (/api/*); never talks to the engine directly (no CORS there). */
+
+const $ = (id) => document.getElementById(id);
+
+/* ---------- formatters ---------- */
+const fmtInt = (n) => (n == null ? '—' : Number(n).toLocaleString('en-US'));
+const fmtTok = (n) => {
+  if (n == null) return '—';
+  if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+  if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+  if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+  return String(n);
+};
+const fmtDur = (s) => {
+  if (s == null || !isFinite(s)) return '—';
+  s = Math.max(0, Math.round(s));
+  const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600),
+        m = Math.floor((s % 3600) / 60);
+  if (d > 0) return d + 'd ' + h + 'h';
+  if (h > 0) return h + 'h ' + m + 'm';
+  if (m > 0) return m + 'm ' + (s % 60) + 's';
+  return s + 's';
+};
+const fmtClock = (ts) =>
+  ts == null ? '—' : new Date(ts * 1000).toLocaleTimeString('en-GB', { hour12: false });
+const fmtBytes = (b) => {
+  if (b == null) return '—';
+  const g = b / 1073741824;
+  return g >= 1 ? g.toFixed(1) + ' GiB' : (b / 1048576).toFixed(0) + ' MiB';
+};
+const esc = (s) =>
+  String(s == null ? '' : s).replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+const nowS = () => Date.now() / 1000;
+let lastNet = null;   // {t, rx, tx} for NIC rate deltas
+let hist = [];        // /api/history points
+
+/* ---------- status + this-launch totals ---------- */
+async function pollStatus() {
+  try {
+    const r = await fetch('/api/status');
+    const j = await r.json();
+    if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
+
+    $('stateDot').className = 'dot on';
+    $('stateText').textContent = (j.health && j.health.status) || 'up';
+    const e = j.engine || {}, l = j.live || {}, t = j.totals || {};
+    $('engineLine').textContent =
+      `${e.model || '?'} · v${e.version || '?'} · ctx ${fmtInt(e.max_context)} · kv ${e.kv || '?'}`;
+    $('chipPhase').textContent = 'phase ' + (l.phase || l.state || '—');
+    $('chipQueue').textContent = 'queue ' + (l.queued != null ? l.queued : '—');
+    $('chipUptime').textContent =
+      'up ' + (t.since ? fmtDur(nowS() - t.since) : '—');
+
+    $('launchSince').textContent = t.since ? 'since ' + fmtClock(t.since) : '';
+    $('tPrompt').textContent = fmtTok(t.prompt_tokens);
+    $('lRequests').textContent = fmtInt(t.requests);
+    $('lReused').textContent = fmtTok(t.reused);
+    $('lOutput').textContent = fmtTok(t.output_tokens);
+    $('lDrafts').textContent =
+      `${fmtTok(t.drafts_accepted)} / ${fmtTok(t.drafts_offered)}`;
+    $('lSpan').textContent = t.since ? fmtDur(nowS() - t.since) : '—';
+
+    const tok = l.tok_s != null ? l.tok_s : l.tok_s_mean;
+    $('curTok').textContent = tok != null ? Number(tok).toFixed(1) : '—';
+
+    renderStream(j.requests || []);
+  } catch (err) {
+    $('stateDot').className = 'dot off';
+    $('stateText').textContent = 'OFFLINE';
+    $('engineLine').textContent = 'engine unreachable — ' + err.message;
+  }
+}
+
+function renderStream(rows) {
+  const tb = $('streamBody');
+  tb.textContent = '';
+  let errs = 0;
+  const known = ['stop', 'cancel', 'length', 'error'];
+  for (const r of rows) {
+    if (r.finish === 'error') errs++;
+    const cls = known.includes(r.finish) ? r.finish : 'other';
+    const tr = document.createElement('tr');
+    tr.innerHTML =
+      `<td>${fmtClock(r.time)}</td>` +
+      `<td>${esc(String(r.id || '').slice(0, 8))}</td>` +
+      `<td>${fmtTok(r.prompt_tokens)}</td>` +
+      `<td>${r.reused ? fmtTok(r.reused) : '—'}</td>` +
+      `<td>${fmtTok(r.output_tokens)}</td>` +
+      `<td>${r.decode_tok_s != null ? Number(r.decode_tok_s).toFixed(1) : '—'}</td>` +
+      `<td>${r.first_engine_token_s != null ? Number(r.first_engine_token_s).toFixed(2) + 's' : '—'}</td>` +
+      `<td><span class="pill ${cls}">${esc(r.finish == null ? '?' : r.finish)}</span></td>`;
+    tb.appendChild(tr);
+  }
+  $('errChip').textContent = `errors ${errs}/${rows.length}`;
+}
+
+/* ---------- all-time totals + collector coverage ---------- */
+async function pollTotals() {
+  try {
+    const r = await fetch('/api/totals');
+    const j = await r.json();
+    if (!j.ok) throw new Error(j.error || 'store unavailable');
+    const at = j.alltime || {};
+    $('aPrompt').textContent = fmtTok(at.prompt_tokens);
+    $('aRequests').textContent = fmtInt(at.requests);
+    $('aReused').textContent = fmtTok(at.reused);
+    $('aOutput').textContent = fmtTok(at.output_tokens);
+    $('aDrafts').textContent =
+      `${fmtTok(at.drafts_accepted)} / ${fmtTok(at.drafts_offered)}`;
+    $('aLaunches').textContent = fmtInt(at.launches_count);
+    $('aMissed').textContent = fmtInt(at.missed_launches);
+    $('aMissed').style.color = at.missed_launches > 0 ? 'var(--amber)' : '';
+    $('aSpan').textContent = at.first_capture ? fmtDur(nowS() - at.first_capture) : '—';
+
+    const first = at.first_capture
+      ? new Date(at.first_capture * 1000).toLocaleString('en-GB', { hour12: false })
+      : '—';
+    $('coverageNote').textContent =
+      (at.coverage_note ||
+        'all-time totals are a lower bound across engine restarts.') +
+      ` First capture: ${first}.`;
+
+    const c = j.collector || {};
+    const age = c.last_sample_t ? nowS() - c.last_sample_t : null;
+    $('chipCollector').textContent =
+      age == null ? 'collector —'
+        : age < 10 ? 'collector live'
+        : `collector ${Math.round(age)}s ago`;
+    $('footCollector').textContent =
+      `collector: ${c.db_bytes != null ? (c.db_bytes / 1048576).toFixed(1) + ' MB' : '?'} store · ` +
+      `${fmtInt(c.samples_total)} samples · last sample ${fmtClock(c.last_sample_t)}`;
+  } catch (err) {
+    $('chipCollector').textContent = 'collector offline';
+    $('coverageNote').textContent = 'collector store unavailable — ' + err.message;
+  }
+}
+
+/* ---------- hardware ---------- */
+async function pollHardware() {
+  try {
+    const j = await fetch('/api/hardware').then((r) => r.json());
+    const g = j.gpu || {};
+    if (j.gpu_static && (j.gpu_static.gpu_name || j.gpu_static.name)) $('gpuName').textContent = j.gpu_static.gpu_name || j.gpu_static.name;
+    else if (g.gpu_name) $('gpuName').textContent = g.gpu_name;
+
+    const util = g.gpu_util;
+    $('gUtil').style.width = (util != null ? Math.min(100, util) : 0) + '%';
+    $('gUtilV').textContent = util != null ? util + ' %' : '—';
+
+    if (g.gpu_mem_used != null && g.gpu_mem_total) {
+      const pct = Math.min(100, (g.gpu_mem_used / g.gpu_mem_total) * 100);
+      $('gMem').style.width = pct + '%';
+      $('gMemV').textContent =
+        `${fmtBytes(g.gpu_mem_used)} / ${fmtBytes(g.gpu_mem_total)}`;
+    } else {
+      $('gMemV').textContent = '—';
+    }
+    $('gTemp').style.width = g.gpu_temp != null ? Math.min(100, (g.gpu_temp / 100) * 100) + '%' : '0%';
+    $('gTempV').textContent = g.gpu_temp != null ? g.gpu_temp + ' °C' : '—';
+    if (g.gpu_power != null && g.gpu_power_limit) {
+      $('gPow').style.width = Math.min(100, (g.gpu_power / g.gpu_power_limit) * 100) + '%';
+      $('gPowV').textContent = `${Number(g.gpu_power).toFixed(0)} / ${g.gpu_power_limit} W`;
+    } else {
+      $('gPowV').textContent = '—';
+    }
+
+    if (j.net) {
+      let rx = 0, tx = 0;
+      for (const k in j.net) { rx += j.net[k].rx_bytes; tx += j.net[k].tx_bytes; }
+      const t = j.t || nowS();
+      if (lastNet && t > lastNet.t) {
+        const rxD = (rx - lastNet.rx) / (t - lastNet.t);
+        const txD = (tx - lastNet.tx) / (t - lastNet.t);
+        $('netRx').textContent = fmtBytes(rxD) + '/s';
+        $('netTx').textContent = fmtBytes(txD) + '/s';
+      } else {
+        $('netRx').textContent = fmtBytes(rx) + ' total';
+        $('netTx').textContent = fmtBytes(tx) + ' total';
+      }
+      lastNet = { t, rx, tx };
+    }
+  } catch (err) { /* keep last values */ }
+}
+
+/* ---------- throughput history ---------- */
+async function pollHistory() {
+  try {
+    const j = await fetch('/api/history?window=3600&points=360').then((r) => r.json());
+    if (j.ok) { hist = j.points || []; drawSpark(); }
+  } catch (err) { /* keep last */ }
+}
+
+function drawSpark() {
+  const c = $('spark');
+  const dpr = window.devicePixelRatio || 1;
+  const w = c.clientWidth || 600, h = 120;
+  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
+  const g = c.getContext('2d');
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+
+  const pts = hist.filter((p) => p.tok_s != null);
+  if (pts.length < 2) {
+    g.fillStyle = '#7c8aa0';
+    g.font = '11px "JetBrains Mono", monospace';
+    g.fillText('collecting samples…', 8, h / 2);
+    return;
+  }
+  const max = Math.max(...pts.map((p) => p.tok_s)) * 1.15 || 1;
+  const X = (i) => (i / (pts.length - 1)) * (w - 2) + 1;
+  const Y = (v) => h - 6 - (v / max) * (h - 16);
+
+  // horizontal gridlines
+  g.strokeStyle = 'rgba(124,138,160,.12)';
+  g.lineWidth = 1;
+  for (let k = 1; k <= 3; k++) {
+    const y = 6 + ((h - 16) / 4) * k;
+    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+  }
+  // area fill
+  const grad = g.createLinearGradient(0, 0, 0, h);
+  grad.addColorStop(0, 'rgba(53,230,255,.28)');
+  grad.addColorStop(1, 'rgba(53,230,255,0)');
+  g.beginPath();
+  g.moveTo(X(0), Y(pts[0].tok_s));
+  pts.forEach((p, i) => g.lineTo(X(i), Y(p.tok_s)));
+  g.lineTo(X(pts.length - 1), h); g.lineTo(X(0), h); g.closePath();
+  g.fillStyle = grad; g.fill();
+  // line
+  g.beginPath();
+  g.moveTo(X(0), Y(pts[0].tok_s));
+  pts.forEach((p, i) => g.lineTo(X(i), Y(p.tok_s)));
+  g.strokeStyle = '#35e6ff';
+  g.lineWidth = 1.6;
+  g.shadowColor = 'rgba(53,230,255,.5)';
+  g.shadowBlur = 6;
+  g.stroke();
+  g.shadowBlur = 0;
+  // max label
+  g.fillStyle = '#7c8aa0';
+  g.font = '10px "JetBrains Mono", monospace';
+  g.fillText('max ' + max.toFixed(0), 6, 12);
+
+  const last = hist[hist.length - 1] || {};
+  $('hPrompt').textContent = fmtTok(last.prompt_tokens);
+  $('hOutput').textContent = fmtTok(last.output_tokens);
+}
+
+window.addEventListener('resize', drawSpark);
+
+/* ---------- boot ---------- */
+pollStatus(); pollHardware(); pollTotals(); pollHistory();
+setInterval(pollStatus, 2000);
+setInterval(pollHardware, 2000);
+setInterval(pollTotals, 5000);
+setInterval(pollHistory, 5000);

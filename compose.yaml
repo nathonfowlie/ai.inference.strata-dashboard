@@ -1,0 +1,41 @@
+# Strata inference dashboard — single lightweight container.
+#
+# The container reaches the engine two ways:
+#   - ENGINE_URL via host.docker.internal (Docker Desktop) or the host
+#     gateway (native Linux: use network_mode: host instead and point
+#     ENGINE_URL at http://127.0.0.1:8080).
+#   - The engine's local-access policy requires a loopback Host header;
+#     the collector and server add it automatically for non-loopback URLs.
+#
+# Usage:
+#   docker compose up -d --build
+#   → dashboard at http://localhost:8090
+#
+# Optional: set STRATA_LAUNCH_DIR to the directory holding the engine's
+# launch logs (e.g. ~/.local/state/strata/launch) to enable missed-launch
+# gap counting in all-time totals. Without it, gaps are simply not counted.
+
+services:
+  strata-dashboard:
+    build: .
+    image: strata-dashboard:latest
+    container_name: strata-dashboard
+    ports:
+      - "8090:8090"
+    environment:
+      ENGINE_URL: ${ENGINE_URL:-http://host.docker.internal:8080}
+      POLL_INTERVAL: ${POLL_INTERVAL:-2}
+      # Set ENGINE_LOG (with STRATA_LAUNCH_DIR) to enable missed-launch
+      # gap counting, e.g. ENGINE_LOG=/strata-state/qwen4.engine.log
+      ENGINE_LOG: ${ENGINE_LOG:-}
+    volumes:
+      - strata-data:/data
+      - ${STRATA_LAUNCH_DIR:-.}:/strata-state:ro
+    # make host.docker.internal resolve on native Linux too (Docker
+    # Desktop provides it already); harmless duplication elsewhere
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped
+
+volumes:
+  strata-data:

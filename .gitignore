@@ -3,3 +3,12 @@
 config.local.json
 *.local.json
 *.local.yaml
+
+# collector SQLite store (if run with --db inside the repo)
+collector.db
+collector.db-shm
+collector.db-wal
+
+# python bytecode
+__pycache__/
+*.pyc

@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Strata · Inference Monitor</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"></span>
+    <div>
+      <h1>STRATA <span>· INFERENCE MONITOR</span></h1>
+      <p class="sub" id="engineLine">connecting to engine…</p>
+    </div>
+  </div>
+  <div class="chips">
+    <span class="chip" id="chipState" title="Engine reachability"><i class="dot" id="stateDot"></i><span id="stateText">—</span></span>
+    <span class="chip" id="chipPhase" title="Current request phase">phase —</span>
+    <span class="chip" id="chipQueue" title="Queued requests">queue —</span>
+    <span class="chip" id="chipUptime" title="Time since this engine launch">up —</span>
+    <span class="chip collector" id="chipCollector" title="Collector daemon status">collector —</span>
+  </div>
+</header>
+
+<main>
+  <section class="totals" aria-label="Token totals">
+    <article class="card">
+      <h2>This launch <span class="aux" id="launchSince">—</span></h2>
+      <div class="bigtok"><span id="tPrompt">—</span><small>input tokens this launch</small></div>
+      <dl class="kv">
+        <div><dt>requests</dt><dd id="lRequests">—</dd></div>
+        <div><dt>cache-reused</dt><dd id="lReused">—</dd></div>
+        <div><dt>output tokens</dt><dd id="lOutput">—</dd></div>
+        <div><dt>drafts acc/off</dt><dd id="lDrafts">—</dd></div>
+        <div><dt>engine span</dt><dd id="lSpan">—</dd></div>
+      </dl>
+    </article>
+    <article class="card alltime">
+      <h2>All-time <span class="aux">collector-accumulated</span></h2>
+      <div class="bigtok"><span id="aPrompt">—</span><small>input tokens · ≥ observed</small></div>
+      <dl class="kv">
+        <div><dt>requests</dt><dd id="aRequests">—</dd></div>
+        <div><dt>cache-reused</dt><dd id="aReused">—</dd></div>
+        <div><dt>output tokens</dt><dd id="aOutput">—</dd></div>
+        <div><dt>drafts acc/off</dt><dd id="aDrafts">—</dd></div>
+        <div><dt>launches tracked</dt><dd id="aLaunches">—</dd></div>
+        <div><dt>missed offline</dt><dd id="aMissed">—</dd></div>
+        <div><dt>span</dt><dd id="aSpan">—</dd></div>
+      </dl>
+      <p class="note" id="coverageNote">waiting for collector…</p>
+    </article>
+  </section>
+
+  <section class="grid">
+    <article class="card">
+      <h2>Throughput <span class="aux">tok/s · last hour of samples</span></h2>
+      <div class="bigtok"><span id="curTok">—</span><small>tok/s now</small></div>
+      <canvas id="spark" height="120" aria-label="Throughput history"></canvas>
+      <dl class="kv two">
+        <div><dt>prompt cumulative</dt><dd id="hPrompt">—</dd></div>
+        <div><dt>output cumulative</dt><dd id="hOutput">—</dd></div>
+      </dl>
+    </article>
+
+    <article class="card">
+      <h2>Hardware <span class="aux" id="gpuName">—</span></h2>
+      <div class="gauges">
+        <div class="gauge"><span class="glabel">GPU util</span><div class="bar"><i id="gUtil"></i></div><span class="gval" id="gUtilV">—</span></div>
+        <div class="gauge"><span class="glabel">VRAM</span><div class="bar"><i id="gMem"></i></div><span class="gval" id="gMemV">—</span></div>
+        <div class="gauge"><span class="glabel">Temp</span><div class="bar"><i id="gTemp"></i></div><span class="gval" id="gTempV">—</span></div>
+        <div class="gauge"><span class="glabel">Power</span><div class="bar"><i id="gPow"></i></div><span class="gval" id="gPowV">—</span></div>
+      </div>
+      <dl class="kv two">
+        <div><dt>net rx</dt><dd id="netRx">—</dd></div>
+        <div><dt>net tx</dt><dd id="netTx">—</dd></div>
+      </dl>
+    </article>
+
+    <article class="card wide">
+      <h2>Request stream <span class="aux">newest first · from engine</span>
+        <span class="aux" id="errChip" title="Requests in the visible window that finished with an error">errors 0/0</span></h2>
+      <div class="tablewrap">
+        <table id="streamTable">
+          <thead><tr>
+            <th>time</th><th>id</th><th>prompt</th><th>reused</th><th>out</th>
+            <th>decode</th><th>ttft</th><th>finish</th>
+          </tr></thead>
+          <tbody id="streamBody"></tbody>
+        </table>
+      </div>
+    </article>
+  </section>
+</main>
+
+<footer>
+  <span id="footCollector">collector: —</span>
+  <span class="sep">·</span>
+  <span>read-only toward the engine · no external assets · totals are lower bounds across restarts</span>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
