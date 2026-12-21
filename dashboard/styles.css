@@ -142,19 +142,53 @@ dl.kv>div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px 
 dt{color:var(--muted);font-size:12px}
 dd{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right}
 .note{margin-top:10px;font-size:11px;color:var(--muted);line-height:1.5}
-/* ---------- gauges ---------- */
-.gauges{display:flex;flex-direction:column;gap:9px}
-.gauge{display:grid;grid-template-columns:64px 1fr 86px;gap:10px;align-items:center}
-.glabel{color:var(--muted);font-size:11.5px}
-.gval{font-family:var(--mono);font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
-.bar{height:7px;border-radius:99px;background:rgba(124,138,160,.15);overflow:hidden}
-.bar i{
-  display:block;height:100%;width:0%;border-radius:99px;
-  background:linear-gradient(90deg,var(--cyan),var(--violet));
-  transition:width .6s cubic-bezier(.2,.8,.2,1);
+/* ---------- hardware panels (approved mockup design) ---------- */
+.hw-grid{display:grid;grid-template-columns:minmax(300px,1.2fr) 1fr 1fr;gap:16px}
+.panel{
+  border:1px solid var(--border);border-radius:var(--r);
+  background:var(--panel);backdrop-filter:blur(8px);
+  padding:14px 16px;position:relative;overflow:hidden;
+  transition:border-color .25s;
 }
-#gTemp{background:linear-gradient(90deg,var(--green),var(--amber))}
-#gPow{background:linear-gradient(90deg,var(--violet),var(--magenta))}
+.panel:hover{border-color:rgba(103,232,249,.20)}
+.panel::before{content:'';position:absolute;top:0;left:14px;right:14px;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(103,232,249,.22),transparent)}
+.panel h2{
+  font:600 10px/1 var(--font-display);letter-spacing:.24em;text-transform:uppercase;
+  color:var(--muted);display:flex;align-items:center;gap:8px;margin-bottom:12px;
+}
+.panel h2::before{content:'';width:5px;height:5px;background:var(--cyan);
+  box-shadow:0 0 7px var(--cyan);flex:none}
+.panel h2 .aux{margin-left:auto;font:500 10px/1 var(--font-mono);letter-spacing:0;
+  text-transform:none;color:var(--dim);overflow:hidden;text-overflow:ellipsis;
+  white-space:nowrap;min-width:0;max-width:62%}
+.panel .note{font:400 9.5px/1.5 var(--font-mono);color:var(--dim);margin-top:10px}
+.row{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.row .k{font:500 10px/1 var(--font-mono);color:var(--muted);width:74px;flex:none}
+.row .v{font:500 11px/1 var(--font-mono);color:var(--text);margin-left:auto;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.bar{flex:1;height:6px;background:rgba(103,232,249,.09);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;width:0%;border-radius:3px;
+  background:linear-gradient(90deg,rgba(53,230,255,.55),var(--cyan));
+  box-shadow:0 0 8px rgba(53,230,255,.45);transition:width .6s ease}
+.bar.violet i{background:linear-gradient(90deg,rgba(139,123,255,.55),var(--violet));box-shadow:0 0 8px rgba(139,123,255,.45)}
+.bar.magenta i{background:linear-gradient(90deg,rgba(255,77,157,.55),var(--magenta));box-shadow:0 0 8px rgba(255,77,157,.45)}
+.bar.green i{background:linear-gradient(90deg,rgba(61,255,169,.5),var(--green));box-shadow:0 0 8px rgba(61,255,169,.4)}
+.bar.amber i{background:linear-gradient(90deg,rgba(255,200,87,.5),var(--amber));box-shadow:0 0 8px rgba(255,200,87,.4)}
+.hw-chip{font:500 9.5px/1 var(--font-mono);color:var(--dim);border:1px solid var(--border);
+  border-radius:5px;padding:4px 7px;margin-bottom:12px;display:inline-block}
+.gauge-wrap{display:flex;align-items:center;gap:14px;margin-bottom:12px}
+.gauge{position:relative;width:96px;height:96px;flex:none}
+.gauge svg{width:100%;height:100%;transform:rotate(-90deg)}
+.gauge .track{fill:none;stroke:rgba(103,232,249,.10);stroke-width:7}
+.gauge .valc{fill:none;stroke:var(--cyan);stroke-width:7;stroke-linecap:round;
+  filter:drop-shadow(0 0 5px rgba(53,230,255,.7));transition:stroke-dashoffset .6s ease}
+.gauge .ctr{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.gauge .ctr b{font:700 21px/1 var(--font-mono);color:var(--text);font-variant-numeric:tabular-nums}
+.gauge .ctr small{display:block;font:600 8px/1 var(--font-display);letter-spacing:.18em;color:var(--muted);margin-top:4px}
+.gauge-side{flex:1;min-width:0}
+@media (max-width:1080px){.hw-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.hw-grid{grid-template-columns:1fr}}
 /* ---------- stream ---------- */
 .tablewrap{overflow-x:auto}
 table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px}

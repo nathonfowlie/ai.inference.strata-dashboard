@@ -78,6 +78,41 @@
     </article>
   </section>
 
+  <section class="hw-grid" aria-label="Hardware">
+    <article class="panel p-gpu">
+      <h2>GPU <span class="aux" id="gpuName">—</span></h2>
+      <div class="gauge-wrap">
+        <div class="gauge" role="img" aria-label="GPU utilisation">
+          <svg viewBox="0 0 96 96"><circle class="track" cx="48" cy="48" r="41"></circle>
+          <circle class="valc" id="gaugeArc" cx="48" cy="48" r="41"></circle></svg>
+          <div class="ctr"><div><b id="gpuUtil">—</b><small>UTIL %</small></div></div>
+        </div>
+        <div class="gauge-side">
+          <div class="row"><span class="k">temp</span><div class="bar amber"><i id="bTemp"></i></div><span class="v" id="vTemp">—</span></div>
+          <div class="row"><span class="k">power</span><div class="bar"><i id="bPower"></i></div><span class="v" id="vPower">—</span></div>
+          <div class="row"><span class="k">vram</span><div class="bar magenta"><i id="bVram"></i></div><span class="v" id="vVram">—</span></div>
+        </div>
+      </div>
+      <div class="row"><span class="k">pcie rx</span><div class="bar violet"><i id="bPcieRx"></i></div><span class="v" id="vPcieRx">—</span></div>
+      <div class="row"><span class="k">pcie tx</span><div class="bar violet"><i id="bPcieTx"></i></div><span class="v" id="vPcieTx">—</span></div>
+      <span class="hw-chip" id="hwChip">PCIe —</span>
+    </article>
+
+    <article class="panel p-cpu">
+      <h2>CPU / RAM <span class="aux" id="cpuName">—</span></h2>
+      <div class="row"><span class="k">cpu</span><div class="bar"><i id="bCpu"></i></div><span class="v" id="vCpu">—</span></div>
+      <div class="row"><span class="k">ram</span><div class="bar violet"><i id="bRam"></i></div><span class="v" id="vRam">—</span></div>
+      <div class="row"><span class="k">disk r</span><div class="bar green"><i id="bDisk"></i></div><span class="v" id="vDisk">—</span></div>
+    </article>
+
+    <article class="panel p-net">
+      <h2>Network <span class="aux" id="netIface">—</span></h2>
+      <div class="row"><span class="k">rx</span><div class="bar green"><i id="bNetRx"></i></div><span class="v" id="vNetRx">—</span></div>
+      <div class="row"><span class="k">tx</span><div class="bar green"><i id="bNetTx"></i></div><span class="v" id="vNetTx">—</span></div>
+      <div class="note">NIC counters sampled in-engine via psutil (loopback + physical).</div>
+    </article>
+  </section>
+
   <section class="grid">
     <article class="card">
       <h2>Throughput <span class="aux">tok/s · last hour of samples</span></h2>
@@ -86,20 +121,6 @@
       <dl class="kv two">
         <div><dt>prompt cumulative</dt><dd id="hPrompt">—</dd></div>
         <div><dt>output cumulative</dt><dd id="hOutput">—</dd></div>
-      </dl>
-    </article>
-
-    <article class="card">
-      <h2>Hardware <span class="aux" id="gpuName">—</span></h2>
-      <div class="gauges">
-        <div class="gauge"><span class="glabel">GPU util</span><div class="bar"><i id="gUtil"></i></div><span class="gval" id="gUtilV">—</span></div>
-        <div class="gauge"><span class="glabel">VRAM</span><div class="bar"><i id="gMem"></i></div><span class="gval" id="gMemV">—</span></div>
-        <div class="gauge"><span class="glabel">Temp</span><div class="bar"><i id="gTemp"></i></div><span class="gval" id="gTempV">—</span></div>
-        <div class="gauge"><span class="glabel">Power</span><div class="bar"><i id="gPow"></i></div><span class="gval" id="gPowV">—</span></div>
-      </div>
-      <dl class="kv two">
-        <div><dt>net rx</dt><dd id="netRx">—</dd></div>
-        <div><dt>net tx</dt><dd id="netTx">—</dd></div>
       </dl>
     </article>
 

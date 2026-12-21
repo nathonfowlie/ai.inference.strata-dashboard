@@ -216,47 +216,85 @@ async function pollTotals() {
   }
 }
 
-/* ---------- hardware ---------- */
+/* ---------- hardware panels (GPU / CPU / RAM / disk / net) ---------- */
+const GAUGE_C = 2 * Math.PI * 41;   // gauge arc circumference (circle r=41)
+const GB = 1073741824;              // bytes per GiB (mockup uses this for "G")
+let gaugeInit = false;
+
+function setBar(id, pct) {
+  const el = $(id);
+  if (el) el.style.width = Math.max(0, Math.min(100, pct)) + '%';
+}
+function setVal(id, txt) {
+  const el = $(id);
+  if (el) el.textContent = txt;
+}
+
 async function pollHardware() {
   try {
     const j = await fetch('/api/hardware').then((r) => r.json());
     const g = j.gpu || {};
-    if (j.gpu_static && (j.gpu_static.gpu_name || j.gpu_static.name)) $('gpuName').textContent = j.gpu_static.gpu_name || j.gpu_static.name;
-    else if (g.gpu_name) $('gpuName').textContent = g.gpu_name;
+    const st = j.gpu_static || {};
 
+    // ---- GPU panel ----
+    setVal('gpuName', st.gpu_name || st.name || g.gpu_name || '\u2014');
     const util = g.gpu_util;
-    $('gUtil').style.width = (util != null ? Math.min(100, util) : 0) + '%';
-    $('gUtilV').textContent = util != null ? util + ' %' : '—';
-
+    setVal('gpuUtil', util != null ? String(Math.round(util)) : '\u2014');
+    const arc = $('gaugeArc');
+    if (arc) {
+      if (!gaugeInit) { arc.style.strokeDasharray = GAUGE_C; gaugeInit = true; }
+      arc.style.strokeDashoffset =
+        GAUGE_C * (1 - (util != null ? Math.min(100, util) : 0) / 100);
+    }
+    setBar('bTemp', g.gpu_temp != null ? g.gpu_temp : 0);
+    setVal('vTemp', g.gpu_temp != null ? fmtF(g.gpu_temp, 0) + '\u00b0C' : '\u2014');
+    const plim = g.gpu_power_limit || 300;
+    setBar('bPower', g.gpu_power != null ? (g.gpu_power / plim) * 100 : 0);
+    setVal('vPower', g.gpu_power != null ? fmtF(g.gpu_power, 0) + ' W' : '\u2014');
     if (g.gpu_mem_used != null && g.gpu_mem_total) {
-      const pct = Math.min(100, (g.gpu_mem_used / g.gpu_mem_total) * 100);
-      $('gMem').style.width = pct + '%';
-      $('gMemV').textContent =
-        `${fmtBytes(g.gpu_mem_used)} / ${fmtBytes(g.gpu_mem_total)}`;
-    } else {
-      $('gMemV').textContent = '—';
-    }
-    $('gTemp').style.width = g.gpu_temp != null ? Math.min(100, (g.gpu_temp / 100) * 100) + '%' : '0%';
-    $('gTempV').textContent = g.gpu_temp != null ? g.gpu_temp + ' °C' : '—';
-    if (g.gpu_power != null && g.gpu_power_limit) {
-      $('gPow').style.width = Math.min(100, (g.gpu_power / g.gpu_power_limit) * 100) + '%';
-      $('gPowV').textContent = `${Number(g.gpu_power).toFixed(0)} / ${g.gpu_power_limit} W`;
-    } else {
-      $('gPowV').textContent = '—';
-    }
+      setBar('bVram', (g.gpu_mem_used / g.gpu_mem_total) * 100);
+      setVal('vVram', fmtF(g.gpu_mem_used / GB, 1) + '/' + fmtF(g.gpu_mem_total / GB, 1) + ' G');
+    } else { setVal('vVram', '\u2014'); }
+    setBar('bPcieRx', g.gpu_pcie_rx_mb != null ? (g.gpu_pcie_rx_mb / 8000) * 100 : 0);
+    setVal('vPcieRx', g.gpu_pcie_rx_mb != null ? fmtF(g.gpu_pcie_rx_mb, 0) + ' MB' : '\u2014');
+    setBar('bPcieTx', g.gpu_pcie_tx_mb != null ? (g.gpu_pcie_tx_mb / 2000) * 100 : 0);
+    setVal('vPcieTx', g.gpu_pcie_tx_mb != null ? fmtF(g.gpu_pcie_tx_mb, 0) + ' MB' : '\u2014');
+    const gmax = g.gpu_pcie_gen_max != null ? g.gpu_pcie_gen_max : g.gpu_pcie_gen;
+    const wmax = g.gpu_pcie_width_max != null ? g.gpu_pcie_width_max : g.gpu_pcie_width;
+    const atMax = (g.gpu_pcie_gen != null && g.gpu_pcie_gen >= gmax) &&
+                  (g.gpu_pcie_width != null && g.gpu_pcie_width >= wmax);
+    setVal('hwChip', 'PCIe gen' + (g.gpu_pcie_gen != null ? g.gpu_pcie_gen : '?') +
+      ' \u00d7' + (g.gpu_pcie_width != null ? g.gpu_pcie_width : '?') +
+      ' \u00b7 bottleneck: ' + (atMax ? 'none' : 'link'));
 
+    // ---- CPU / RAM panel ----
+    setVal('cpuName', st.cpu_name || '\u2014');
+    setBar('bCpu', g.cpu != null ? g.cpu : 0);
+    setVal('vCpu', g.cpu != null ? fmtF(g.cpu, 0) + '%' : '\u2014');
+    if (g.ram_used != null && g.ram_total) {
+      setBar('bRam', (g.ram_used / g.ram_total) * 100);
+      setVal('vRam', fmtF(g.ram_used / GB, 1) + '/' + fmtF(g.ram_total / GB, 1) + ' G');
+    } else { setVal('vRam', '\u2014'); }
+    setBar('bDisk', g.disk_read_mb != null ? (g.disk_read_mb / 20) * 100 : 0);
+    setVal('vDisk', g.disk_read_mb != null ? fmtF(g.disk_read_mb, 1) + ' MB' : '\u2014');
+
+    // ---- Network panel (NIC counter deltas -> MB/s) ----
     if (j.net) {
+      const ifaces = Object.keys(j.net);
       let rx = 0, tx = 0;
-      for (const k in j.net) { rx += j.net[k].rx_bytes; tx += j.net[k].tx_bytes; }
+      for (const k of ifaces) { rx += j.net[k].rx_bytes; tx += j.net[k].tx_bytes; }
+      setVal('netIface', (ifaces.join(' \u00b7 ') || '\u2014') +
+        (j.net_source ? ' \u00b7 ' + j.net_source : ''));
       const t = j.t || nowS();
       if (lastNet && t > lastNet.t) {
-        const rxD = (rx - lastNet.rx) / (t - lastNet.t);
-        const txD = (tx - lastNet.tx) / (t - lastNet.t);
-        $('netRx').textContent = fmtBytes(rxD) + '/s';
-        $('netTx').textContent = fmtBytes(txD) + '/s';
+        const rxMBs = (rx - lastNet.rx) / (t - lastNet.t) / 1e6;
+        const txMBs = (tx - lastNet.tx) / (t - lastNet.t) / 1e6;
+        setBar('bNetRx', (rxMBs / 2) * 100);
+        setVal('vNetRx', fmtF(rxMBs, 2) + ' MB/s');
+        setBar('bNetTx', (txMBs / 2) * 100);
+        setVal('vNetTx', fmtF(txMBs, 2) + ' MB/s');
       } else {
-        $('netRx').textContent = fmtBytes(rx) + ' total';
-        $('netTx').textContent = fmtBytes(tx) + ' total';
+        setVal('vNetRx', '\u2014'); setVal('vNetTx', '\u2014');
       }
       lastNet = { t, rx, tx };
     }
