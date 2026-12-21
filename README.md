@@ -2,9 +2,9 @@
 
 Futuristic web-based dashboard for monitoring Strata status, LLM performance/usage metrics, and model activity. Runs as a lightweight Docker container — stdlib-only Python, no build step, no external assets (fonts embedded), ~75 MB image.
 
-![Live dashboard](docs/dashboard-screenshot.png)
+![Dashboard mockup — approved design](docs/mockup-screenshot.png)
 
-*Live dashboard — real telemetry proxied from the engine's `/metrics`, plus all-time totals persisted by the collector across engine restarts.*
+*Approved design (mockup — simulated telemetry anchored to a real `/metrics` capture). The live dashboard serves real engine data — totals, hardware, throughput and the request stream; the remaining mockup panels are not yet implemented in the live build.*
 
 ## Run
 

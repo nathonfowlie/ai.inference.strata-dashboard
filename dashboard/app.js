@@ -38,6 +38,27 @@ const nowS = () => Date.now() / 1000;
 let lastNet = null;   // {t, rx, tx} for NIC rate deltas
 let hist = [];        // /api/history points
 
+/* ---------- live request chip (header, mockup design) ---------- */
+function renderLiveChip(l) {
+  const dot = $('liveDot'), ph = $('livePhase'), bar = $('liveBar');
+  const busy = l && l.phase != null && l.state !== 'idle';
+  if (!busy) {
+    dot.className = 'dot idle';
+    ph.textContent = 'idle — no in-flight request';
+    bar.style.width = '0%';
+    return;
+  }
+  dot.className = 'dot';
+  let p = 0;
+  if (l.phase === 'reading the prompt')
+    p = l.prompt_total ? ((l.prompt_read || 0) / l.prompt_total) * 100 : 0;
+  else if (l.phase === 'answering')
+    p = l.max_tokens ? (l.generated / l.max_tokens) * 100 : 0;
+  else p = 100;
+  bar.style.width = Math.max(0, Math.min(100, p)) + '%';
+  ph.textContent = l.phase + (l.queued ? ' · ' + l.queued + ' queued' : '');
+}
+
 /* ---------- status + this-launch totals ---------- */
 async function pollStatus() {
   try {
@@ -45,15 +66,15 @@ async function pollStatus() {
     const j = await r.json();
     if (!r.ok || !j.ok) throw new Error(j.error || ('HTTP ' + r.status));
 
-    $('stateDot').className = 'dot on';
-    $('stateText').textContent = (j.health && j.health.status) || 'up';
+    $('statusDot').className = 'dot';
+    $('statusText').textContent =
+      j.health && j.health.loaded ? 'loaded' : (j.health && j.health.status) || 'up';
     const e = j.engine || {}, l = j.live || {}, t = j.totals || {};
-    $('engineLine').textContent =
-      `${e.model || '?'} · v${e.version || '?'} · ctx ${fmtInt(e.max_context)} · kv ${e.kv || '?'}`;
-    $('chipPhase').textContent = 'phase ' + (l.phase || l.state || '—');
-    $('chipQueue').textContent = 'queue ' + (l.queued != null ? l.queued : '—');
-    $('chipUptime').textContent =
-      'up ' + (t.since ? fmtDur(nowS() - t.since) : '—');
+    $('chipModel').textContent = e.model || '—';
+    $('chipCtx').textContent = e.max_context != null ? fmtInt(e.max_context) : '—';
+    $('chipVersion').textContent = e.version != null ? 'v' + e.version : '—';
+    $('uptime').textContent = t.since ? fmtDur(nowS() - t.since) : '—';
+    renderLiveChip(l);
 
     $('launchSince').textContent = t.since ? 'since ' + fmtClock(t.since) : '';
     $('tPrompt').textContent = fmtTok(t.prompt_tokens);
@@ -69,9 +90,8 @@ async function pollStatus() {
 
     renderStream(j.requests || []);
   } catch (err) {
-    $('stateDot').className = 'dot off';
-    $('stateText').textContent = 'OFFLINE';
-    $('engineLine').textContent = 'engine unreachable — ' + err.message;
+    $('statusDot').className = 'dot err';
+    $('statusText').textContent = 'OFFLINE';
   }
 }
 
@@ -125,16 +145,10 @@ async function pollTotals() {
       ` First capture: ${first}.`;
 
     const c = j.collector || {};
-    const age = c.last_sample_t ? nowS() - c.last_sample_t : null;
-    $('chipCollector').textContent =
-      age == null ? 'collector —'
-        : age < 10 ? 'collector live'
-        : `collector ${Math.round(age)}s ago`;
     $('footCollector').textContent =
       `collector: ${c.db_bytes != null ? (c.db_bytes / 1048576).toFixed(1) + ' MB' : '?'} store · ` +
       `${fmtInt(c.samples_total)} samples · last sample ${fmtClock(c.last_sample_t)}`;
   } catch (err) {
-    $('chipCollector').textContent = 'collector offline';
     $('coverageNote').textContent = 'collector store unavailable — ' + err.message;
   }
 }
@@ -251,6 +265,28 @@ function drawSpark() {
 }
 
 window.addEventListener('resize', drawSpark);
+
+/* ---------- cost rates (persisted locally; cost display lands with the full design port) ---------- */
+let rates = { prompt: 0.50, output: 2.00 };
+try {
+  const saved = JSON.parse(localStorage.getItem('strata-dashboard-rates'));
+  if (saved && saved.prompt != null) rates = saved;
+} catch (e) { /* first run or private mode */ }
+const ratesDlg = $('ratesDlg');
+$('gearBtn').addEventListener('click', () => {
+  $('inPrompt').value = rates.prompt;
+  $('inOutput').value = rates.output;
+  ratesDlg.showModal();
+});
+$('ratesCancel').addEventListener('click', () => ratesDlg.close());
+$('ratesSave').addEventListener('click', () => {
+  const p = parseFloat($('inPrompt').value);
+  const o = parseFloat($('inOutput').value);
+  if (isFinite(p) && p >= 0) rates.prompt = p;
+  if (isFinite(o) && o >= 0) rates.output = o;
+  try { localStorage.setItem('strata-dashboard-rates', JSON.stringify(rates)); } catch (e) { /* private mode */ }
+  ratesDlg.close();
+});
 
 /* ---------- boot ---------- */
 pollStatus(); pollHardware(); pollTotals(); pollHistory();
