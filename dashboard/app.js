@@ -59,6 +59,68 @@ function renderLiveChip(l) {
   ph.textContent = l.phase + (l.queued ? ' · ' + l.queued + ' queued' : '');
 }
 
+/* ---------- KPI strip (mockup design, real data) ---------- */
+const fmtF = (v, d) => Number(v).toFixed(d);
+const fmtM = (v) => (v >= 10 ? v.toFixed(1) : v.toFixed(2));
+let lastTotals = { prompt: 0, output: 0 };
+
+function spark(cvId, arr, color) {
+  const cv = $(cvId); if (!cv) return;
+  const r = cv.getBoundingClientRect(); if (r.width < 4) return;
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  c.clearRect(0, 0, r.width, r.height);
+  if (!arr || arr.length < 2) return;
+  const mn = Math.min(...arr), mx = Math.max(...arr), span = (mx - mn) || 1;
+  c.beginPath();
+  arr.forEach((v, i) => {
+    const x = r.width * i / (arr.length - 1), y = r.height - 3 - (r.height - 8) * ((v - mn) / span);
+    i ? c.lineTo(x, y) : c.moveTo(x, y);
+  });
+  c.strokeStyle = color; c.lineWidth = 1.2; c.globalAlpha = 0.85; c.stroke(); c.globalAlpha = 1;
+}
+
+function updateTokMean() {
+  const series = hist.map((p) => p.tok_s).filter((v) => v != null);
+  $('kTokMean').textContent = series.length
+    ? fmtF(series.reduce((a, b) => a + b, 0) / series.length, 1) : '—';
+  spark('sparkTok', series, 'rgba(53,230,255,0.8)');
+}
+
+function renderCost() {
+  const c = lastTotals.prompt / 1e6 * rates.prompt + lastTotals.output / 1e6 * rates.output;
+  $('kCost').textContent = '$' + fmtF(c, 2);
+}
+
+function renderKpis(j) {
+  const l = j.live || {}, t = j.totals || {}, rq = (j.requests || []).slice(0, 12);
+  // throughput — current decode speed (engine live block)
+  $('kTok').textContent = l.tok_s != null ? fmtF(l.tok_s, 0) : '—';
+  updateTokMean();
+  // ttft — first engine token of the newest completed request
+  const ttfts = rq.map((r) => r.first_engine_token_s).filter((v) => v != null);
+  $('kTtft').textContent = ttfts.length ? fmtF(ttfts[0], 2) : '—';
+  spark('sparkTtft', ttfts, 'rgba(255,200,87,0.8)');
+  // expert hit — decode-cache hit rate, mean over recent requests
+  const hits = rq.map((r) => r.hit_rate).filter((v) => v != null);
+  $('kHit').textContent = hits.length
+    ? fmtF(hits.reduce((a, b) => a + b, 0) / hits.length * 100, 1) : '—';
+  spark('sparkHit', hits, 'rgba(61,255,169,0.8)');
+  // pcie rx — measured MB/s from the engine hardware sample
+  const rx = (j.gpu || {}).gpu_pcie_rx_mb;
+  $('kPcie').textContent = rx != null ? fmtF(rx, 1) : '—';
+  // queue
+  $('kQueue').textContent = l.queued != null ? l.queued : '—';
+  // tokens served since launch (engine totals; collector keeps the all-time view)
+  lastTotals = { prompt: t.prompt_tokens || 0, output: t.output_tokens || 0 };
+  $('kTokens').textContent = t.requests != null
+    ? fmtM((lastTotals.prompt + lastTotals.output) / 1e6) + 'M' : '—';
+  $('kPrompt').textContent = fmtM(lastTotals.prompt / 1e6) + 'M';
+  $('kOut').textContent = fmtM(lastTotals.output / 1e6) + 'M';
+  renderCost();
+}
+
 /* ---------- status + this-launch totals ---------- */
 async function pollStatus() {
   try {
@@ -75,6 +137,7 @@ async function pollStatus() {
     $('chipVersion').textContent = e.version != null ? 'v' + e.version : '—';
     $('uptime').textContent = t.since ? fmtDur(nowS() - t.since) : '—';
     renderLiveChip(l);
+    renderKpis(j);
 
     $('launchSince').textContent = t.since ? 'since ' + fmtClock(t.since) : '';
     $('tPrompt').textContent = fmtTok(t.prompt_tokens);
@@ -204,7 +267,7 @@ async function pollHardware() {
 async function pollHistory() {
   try {
     const j = await fetch('/api/history?window=3600&points=360').then((r) => r.json());
-    if (j.ok) { hist = j.points || []; drawSpark(); }
+    if (j.ok) { hist = j.points || []; drawSpark(); updateTokMean(); }
   } catch (err) { /* keep last */ }
 }
 
@@ -273,11 +336,13 @@ try {
   if (saved && saved.prompt != null) rates = saved;
 } catch (e) { /* first run or private mode */ }
 const ratesDlg = $('ratesDlg');
-$('gearBtn').addEventListener('click', () => {
+function openRates() {
   $('inPrompt').value = rates.prompt;
   $('inOutput').value = rates.output;
   ratesDlg.showModal();
-});
+}
+$('gearBtn').addEventListener('click', openRates);
+$('rateLink').addEventListener('click', openRates);
 $('ratesCancel').addEventListener('click', () => ratesDlg.close());
 $('ratesSave').addEventListener('click', () => {
   const p = parseFloat($('inPrompt').value);
@@ -285,6 +350,7 @@ $('ratesSave').addEventListener('click', () => {
   if (isFinite(p) && p >= 0) rates.prompt = p;
   if (isFinite(o) && o >= 0) rates.output = o;
   try { localStorage.setItem('strata-dashboard-rates', JSON.stringify(rates)); } catch (e) { /* private mode */ }
+  renderCost();
   ratesDlg.close();
 });
 
