@@ -7,21 +7,31 @@
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-<header class="top">
+<div class="shell">
+<header>
   <div class="brand">
-    <span class="logo" aria-hidden="true"></span>
+    <div class="mark"></div>
     <div>
-      <h1>STRATA <span>· INFERENCE MONITOR</span></h1>
-      <p class="sub" id="engineLine">connecting to engine…</p>
+      <h1>STRA<span>TA</span></h1>
+      <small>INFERENCE ENGINE MONITOR</small>
     </div>
   </div>
   <div class="chips">
-    <span class="chip" id="chipState" title="Engine reachability"><i class="dot" id="stateDot"></i><span id="stateText">—</span></span>
-    <span class="chip" id="chipPhase" title="Current request phase">phase —</span>
-    <span class="chip" id="chipQueue" title="Queued requests">queue —</span>
-    <span class="chip" id="chipUptime" title="Time since this engine launch">up —</span>
-    <span class="chip collector" id="chipCollector" title="Collector daemon status">collector —</span>
+    <span class="chip model" id="chipModel" title="Model being served">—</span>
+    <span class="chip" title="Context window">ctx <b id="chipCtx">—</b></span>
+    <span class="chip" title="Engine version">engine <b id="chipVersion">—</b></span>
+    <span class="chip" id="chipState" title="Engine reachability"><span class="dot idle" id="statusDot"></span> <b id="statusText">—</b></span>
+    <span class="chip" title="Time since this engine launch">up <b id="uptime">—</b></span>
   </div>
+  <div class="spacer"></div>
+  <div class="live-chip" title="Current request">
+    <span class="dot idle" id="liveDot"></span>
+    <div class="live-meta">
+      <div class="live-phase" id="livePhase">idle — no in-flight request</div>
+      <div class="live-bar"><i id="liveBar"></i></div>
+    </div>
+  </div>
+  <button class="icon-btn" id="gearBtn" title="Cost rates" aria-label="Open cost rate settings">⚙</button>
 </header>
 
 <main>
@@ -99,6 +109,21 @@
   <span class="sep">·</span>
   <span>read-only toward the engine · no external assets · totals are lower bounds across restarts</span>
 </footer>
+</div>
+
+<dialog id="ratesDlg">
+  <h3>Cost rates</h3>
+  <label>Prompt — $ per Mtok
+    <input type="number" id="inPrompt" step="0.01" min="0">
+  </label>
+  <label>Output — $ per Mtok
+    <input type="number" id="inOutput" step="0.01" min="0">
+  </label>
+  <menu>
+    <button type="button" id="ratesCancel">Cancel</button>
+    <button type="button" class="primary" id="ratesSave">Save</button>
+  </menu>
+</dialog>
 
 <script src="app.js"></script>
 </body>
