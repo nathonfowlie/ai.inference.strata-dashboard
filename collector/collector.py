@@ -61,6 +61,7 @@ CREATE TABLE IF NOT EXISTS samples (
   drafts_offered INTEGER,
   drafts_accepted INTEGER,
   tok_s         REAL,
+  prefill_tok_s REAL,
   phase         TEXT,
   queue         INTEGER
 );
@@ -180,6 +181,10 @@ class Collector:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA busy_timeout=5000")
         self.db.executescript(SCHEMA)
+        # migrate: add the persistent prefill column to stores created before it
+        cols = {r[1] for r in self.db.execute("PRAGMA table_info(samples)")}
+        if "prefill_tok_s" not in cols:
+            self.db.execute("ALTER TABLE samples ADD COLUMN prefill_tok_s REAL")
         self.db.execute(
             "INSERT OR IGNORE INTO alltime (id) VALUES (1)"
         )
@@ -281,16 +286,19 @@ class Collector:
         live = metrics.get("live") or {}
         hist = metrics.get("history") or {}
         tok_series = hist.get("tok_s") or []
+        pre_series = hist.get("prefill_tok_s_mean") or []
         self.db.execute(
             "INSERT INTO samples (t, launch_key, requests, prompt_tokens, reused,"
-            " output_tokens, drafts_offered, drafts_accepted, tok_s, phase, queue)"
-            " VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            " output_tokens, drafts_offered, drafts_accepted, tok_s, prefill_tok_s,"
+            " phase, queue)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
             (
                 now, key,
                 totals.get("requests"), totals.get("prompt_tokens"),
                 totals.get("reused"), totals.get("output_tokens"),
                 totals.get("drafts_offered"), totals.get("drafts_accepted"),
                 tok_series[-1] if tok_series else None,
+                pre_series[-1] if pre_series else None,
                 live.get("phase") or live.get("state"),
                 live.get("queued"),
             ),

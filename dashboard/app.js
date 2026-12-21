@@ -37,6 +37,8 @@ const esc = (s) =>
 const nowS = () => Date.now() / 1000;
 let lastNet = null;   // {t, rx, tx} for NIC rate deltas
 let hist = [];        // /api/history points
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const dpr = window.devicePixelRatio || 1;
 
 /* ---------- live request chip (header, mockup design) ---------- */
 function renderLiveChip(l) {
@@ -89,8 +91,16 @@ function updateTokMean() {
 }
 
 function renderCost() {
-  const c = lastTotals.prompt / 1e6 * rates.prompt + lastTotals.output / 1e6 * rates.output;
-  $('kCost').textContent = '$' + fmtF(c, 2);
+  const promptUsd = lastTotals.prompt / 1e6 * rates.prompt;
+  const outUsd = lastTotals.output / 1e6 * rates.output;
+  const total = promptUsd + outUsd;
+  setVal('costBig', '$' + fmtF(total, 2));
+  setVal('costPromptTok', fmtM(lastTotals.prompt / 1e6) + 'M tok');
+  setVal('costPromptUsd', '$' + fmtF(promptUsd, 2));
+  setVal('costOutTok', fmtM(lastTotals.output / 1e6) + 'M tok');
+  setVal('costOutUsd', '$' + fmtF(outUsd, 2));
+  setVal('costRates', '$' + fmtF(rates.prompt, 2) + ' / $' + fmtF(rates.output, 2));
+  setVal('kCost', '$' + fmtF(total, 2));
 }
 
 function renderKpis(j) {
@@ -148,9 +158,6 @@ async function pollStatus() {
       `${fmtTok(t.drafts_accepted)} / ${fmtTok(t.drafts_offered)}`;
     $('lSpan').textContent = t.since ? fmtDur(nowS() - t.since) : '—';
 
-    const tok = l.tok_s != null ? l.tok_s : l.tok_s_mean;
-    $('curTok').textContent = tok != null ? Number(tok).toFixed(1) : '—';
-
     renderStream(j.requests || []);
   } catch (err) {
     $('statusDot').className = 'dot err';
@@ -160,25 +167,35 @@ async function pollStatus() {
 
 function renderStream(rows) {
   const tb = $('streamBody');
+  if (!tb) return;
   tb.textContent = '';
   let errs = 0;
   const known = ['stop', 'cancel', 'length', 'error'];
-  for (const r of rows) {
+  const visible = rows.slice(0, 12);
+  for (const r of visible) {
     if (r.finish === 'error') errs++;
     const cls = known.includes(r.finish) ? r.finish : 'other';
+    const reusePct = r.prompt_tokens ? Math.round((r.reused || 0) / r.prompt_tokens * 100) : 0;
+    const hit = r.hit_rate;
+    const hitCls = hit != null ? (hit >= 0.9 ? 'hit-hi' : 'hit-mid') : '';
+    const drafts = (r.drafts_accepted != null && r.drafts_offered != null)
+      ? fmtTok(r.drafts_accepted) + '/' + fmtTok(r.drafts_offered) : '—';
     const tr = document.createElement('tr');
     tr.innerHTML =
       `<td>${fmtClock(r.time)}</td>` +
-      `<td>${esc(String(r.id || '').slice(0, 8))}</td>` +
+      `<td><b>${esc(String(r.id || '').slice(0, 8))}</b></td>` +
       `<td>${fmtTok(r.prompt_tokens)}</td>` +
-      `<td>${r.reused ? fmtTok(r.reused) : '—'}</td>` +
+      `<td>${r.reused ? fmtTok(r.reused) + ' <span style="color:var(--dim)">(' + reusePct + '%)</span>' : '—'}</td>` +
       `<td>${fmtTok(r.output_tokens)}</td>` +
-      `<td>${r.decode_tok_s != null ? Number(r.decode_tok_s).toFixed(1) : '—'}</td>` +
       `<td>${r.first_engine_token_s != null ? Number(r.first_engine_token_s).toFixed(2) + 's' : '—'}</td>` +
+      `<td><b>${r.decode_tok_s != null ? Number(r.decode_tok_s).toFixed(0) : '—'}</b> tok/s</td>` +
+      `<td class="${hitCls}">${hit != null ? (hit * 100).toFixed(1) + '%' : '—'}</td>` +
+      `<td>${drafts}</td>` +
       `<td><span class="pill ${cls}">${esc(r.finish == null ? '?' : r.finish)}</span></td>`;
     tb.appendChild(tr);
   }
-  $('errChip').textContent = `errors ${errs}/${rows.length}`;
+  const chip = $('errChip');
+  if (chip) chip.textContent = `errors ${errs}/${visible.length}`;
 }
 
 /* ---------- all-time totals + collector coverage ---------- */
@@ -305,67 +322,99 @@ async function pollHardware() {
 async function pollHistory() {
   try {
     const j = await fetch('/api/history?window=3600&points=360').then((r) => r.json());
-    if (j.ok) { hist = j.points || []; drawSpark(); updateTokMean(); }
+    if (j.ok) { hist = j.points || []; drawChart(); updateTokMean(); }
   } catch (err) { /* keep last */ }
 }
 
-function drawSpark() {
-  const c = $('spark');
-  const dpr = window.devicePixelRatio || 1;
-  const w = c.clientWidth || 600, h = 120;
-  c.width = Math.round(w * dpr); c.height = Math.round(h * dpr);
-  const g = c.getContext('2d');
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.clearRect(0, 0, w, h);
-
-  const pts = hist.filter((p) => p.tok_s != null);
-  if (pts.length < 2) {
-    g.fillStyle = '#7c8aa0';
-    g.font = '11px "JetBrains Mono", monospace';
-    g.fillText('collecting samples…', 8, h / 2);
+function fitChart() {
+  const cv = $('chart'); if (!cv) return;
+  const r = cv.parentElement.getBoundingClientRect();
+  cv.width = Math.max(2, Math.round(r.width * dpr));
+  cv.height = Math.max(2, Math.round(r.height * dpr));
+}
+function niceMax(v) {
+  if (v == null || !isFinite(v) || v <= 0) return 1;
+  const pow = Math.pow(10, Math.floor(Math.log10(v)));
+  const n = v / pow;
+  const step = n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10;
+  return step * pow;
+}
+function fmtAxis(v) {
+  v = Math.round(v);
+  if (v >= 1000) return (v / 1000).toFixed(v >= 10000 ? 0 : 1) + 'k';
+  return String(v);
+}
+function drawChart() {
+  const cv = $('chart'); if (!cv) return;
+  fitChart();
+  const w = cv.width / dpr, h = cv.height / dpr;
+  const c = cv.getContext('2d');
+  c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+  c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  if (w < 10) return;
+  const toks = hist.map((p) => p.tok_s).filter((v) => v != null);
+  const pres = hist.map((p) => p.prefill_tok_s).filter((v) => v != null);
+  const pl = 38, pr = 46, pt = 14, pb = 16, iw = w - pl - pr, ih = h - pt - pb;
+  const tokMax = niceMax(Math.max(1, ...toks) * 1.05);
+  const preMax = niceMax(Math.max(1, ...pres) * 1.05);
+  c.strokeStyle = 'rgba(103,232,249,0.07)'; c.lineWidth = 1;
+  c.font = '9px "JetBrains Mono",monospace'; c.fillStyle = 'rgba(113,128,159,0.75)';
+  for (let i = 0; i <= 4; i++) {
+    const y = pt + ih * i / 4;
+    c.beginPath(); c.moveTo(pl, y); c.lineTo(pl + iw, y); c.stroke();
+    c.textAlign = 'right'; c.fillText(String(Math.round(tokMax * (1 - i / 4))), pl - 6, y + 3);
+    c.textAlign = 'left'; c.fillText(fmtAxis(preMax * (1 - i / 4)), pl + iw + 6, y + 3);
+  }
+  if (hist.length < 2) {
+    c.fillStyle = '#7c8aa0'; c.textAlign = 'center';
+    c.fillText('collecting samples…', pl + iw / 2, pt + ih / 2);
     return;
   }
-  const max = Math.max(...pts.map((p) => p.tok_s)) * 1.15 || 1;
-  const X = (i) => (i / (pts.length - 1)) * (w - 2) + 1;
-  const Y = (v) => h - 6 - (v / max) * (h - 16);
-
-  // horizontal gridlines
-  g.strokeStyle = 'rgba(124,138,160,.12)';
-  g.lineWidth = 1;
-  for (let k = 1; k <= 3; k++) {
-    const y = 6 + ((h - 16) / 4) * k;
-    g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+  const X = (i) => pl + iw * i / (hist.length - 1);
+  const Ytok = (v) => pt + ih * (1 - clamp(v, 0, tokMax) / tokMax);
+  const Ypre = (v) => pt + ih * (1 - clamp(v, 0, preMax) / preMax);
+  // prefill series (violet) across non-null points
+  c.beginPath();
+  let started = false;
+  for (let i = 0; i < hist.length; i++) {
+    const v = hist[i].prefill_tok_s;
+    if (v == null) continue;
+    const x = X(i), y = Ypre(v);
+    if (started) c.lineTo(x, y); else c.moveTo(x, y);
+    started = true;
   }
-  // area fill
-  const grad = g.createLinearGradient(0, 0, 0, h);
-  grad.addColorStop(0, 'rgba(53,230,255,.28)');
-  grad.addColorStop(1, 'rgba(53,230,255,0)');
-  g.beginPath();
-  g.moveTo(X(0), Y(pts[0].tok_s));
-  pts.forEach((p, i) => g.lineTo(X(i), Y(p.tok_s)));
-  g.lineTo(X(pts.length - 1), h); g.lineTo(X(0), h); g.closePath();
-  g.fillStyle = grad; g.fill();
-  // line
-  g.beginPath();
-  g.moveTo(X(0), Y(pts[0].tok_s));
-  pts.forEach((p, i) => g.lineTo(X(i), Y(p.tok_s)));
-  g.strokeStyle = '#35e6ff';
-  g.lineWidth = 1.6;
-  g.shadowColor = 'rgba(53,230,255,.5)';
-  g.shadowBlur = 6;
-  g.stroke();
-  g.shadowBlur = 0;
-  // max label
-  g.fillStyle = '#7c8aa0';
-  g.font = '10px "JetBrains Mono", monospace';
-  g.fillText('max ' + max.toFixed(0), 6, 12);
-
-  const last = hist[hist.length - 1] || {};
-  $('hPrompt').textContent = fmtTok(last.prompt_tokens);
-  $('hOutput').textContent = fmtTok(last.output_tokens);
+  c.strokeStyle = 'rgba(139,123,255,0.85)'; c.lineWidth = 1.3; c.stroke();
+  // decode area + glow line (cyan)
+  const grad = c.createLinearGradient(0, pt, 0, pt + ih);
+  grad.addColorStop(0, 'rgba(53,230,255,0.28)'); grad.addColorStop(1, 'rgba(53,230,255,0)');
+  let dStarted = false;
+  c.beginPath();
+  for (let i = 0; i < hist.length; i++) {
+    const v = hist[i].tok_s;
+    if (v == null) continue;
+    const x = X(i), y = Ytok(v);
+    if (dStarted) c.lineTo(x, y); else c.moveTo(x, y);
+    dStarted = true;
+  }
+  if (dStarted) {
+    c.strokeStyle = '#35e6ff'; c.lineWidth = 1.6;
+    c.shadowColor = 'rgba(53,230,255,0.5)'; c.shadowBlur = 6; c.stroke(); c.shadowBlur = 0;
+    c.lineTo(X(hist.length - 1), pt + ih); c.lineTo(X(0), pt + ih); c.closePath();
+    c.fillStyle = grad; c.fill();
+  }
+  // current-value tags
+  c.textAlign = 'left';
+  if (toks.length) {
+    c.fillStyle = '#35e6ff'; c.font = '700 10px "JetBrains Mono",monospace';
+    c.fillText(fmtF(toks[toks.length - 1], 0) + ' tok/s', pl + 4, pt + 10);
+  }
+  if (pres.length && pres[pres.length - 1] > 1) {
+    c.fillStyle = 'rgba(139,123,255,0.9)'; c.font = '500 9px "JetBrains Mono",monospace';
+    c.fillText(fmtF(pres[pres.length - 1], 0) + ' prefill', pl + 4, pt + 22);
+  }
 }
 
-window.addEventListener('resize', drawSpark);
+window.addEventListener('resize', drawChart);
 
 /* ---------- cost rates (persisted locally; cost display lands with the full design port) ---------- */
 let rates = { prompt: 0.50, output: 2.00 };
@@ -381,6 +430,8 @@ function openRates() {
 }
 $('gearBtn').addEventListener('click', openRates);
 $('rateLink').addEventListener('click', openRates);
+const ratesBtnEl = $('ratesBtn');
+if (ratesBtnEl) ratesBtnEl.addEventListener('click', openRates);
 $('ratesCancel').addEventListener('click', () => ratesDlg.close());
 $('ratesSave').addEventListener('click', () => {
   const p = parseFloat($('inPrompt').value);

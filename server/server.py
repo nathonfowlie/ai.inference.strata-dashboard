@@ -198,11 +198,19 @@ class AppState:
         conn = self.db()
         try:
             cutoff = time.time() - window_s
-            rows = conn.execute(
-                "SELECT t, tok_s, prompt_tokens, output_tokens, requests, queue"
-                " FROM samples WHERE t >= ? ORDER BY t",
-                (cutoff,),
-            ).fetchall()
+            try:
+                rows = conn.execute(
+                    "SELECT t, tok_s, prefill_tok_s, prompt_tokens, output_tokens,"
+                    " requests, queue FROM samples WHERE t >= ? ORDER BY t",
+                    (cutoff,),
+                ).fetchall()
+            except Exception:
+                # prefill column not present yet (collector migration pending)
+                rows = conn.execute(
+                    "SELECT t, tok_s, NULL AS prefill_tok_s, prompt_tokens,"
+                    " output_tokens, requests, queue FROM samples WHERE t >= ? ORDER BY t",
+                    (cutoff,),
+                ).fetchall()
         finally:
             conn.close()
         rows = [dict(r) for r in rows]
@@ -214,9 +222,11 @@ class AppState:
         for i in range(0, len(rows), step):
             bucket = rows[i:i + step]
             toks = [r["tok_s"] for r in bucket if r["tok_s"] is not None]
+            pres = [r["prefill_tok_s"] for r in bucket if r["prefill_tok_s"] is not None]
             out.append({
                 "t": bucket[0]["t"],
                 "tok_s": sum(toks) / len(toks) if toks else None,
+                "prefill_tok_s": sum(pres) / len(pres) if pres else None,
                 "prompt_tokens": bucket[-1]["prompt_tokens"],
                 "output_tokens": bucket[-1]["output_tokens"],
                 "requests": bucket[-1]["requests"],

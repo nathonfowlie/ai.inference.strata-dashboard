@@ -113,25 +113,39 @@
     </article>
   </section>
 
-  <section class="grid">
-    <article class="card">
-      <h2>Throughput <span class="aux">tok/s · last hour of samples</span></h2>
-      <div class="bigtok"><span id="curTok">—</span><small>tok/s now</small></div>
-      <canvas id="spark" height="120" aria-label="Throughput history"></canvas>
-      <dl class="kv two">
-        <div><dt>prompt cumulative</dt><dd id="hPrompt">—</dd></div>
-        <div><dt>output cumulative</dt><dd id="hOutput">—</dd></div>
-      </dl>
+  <section class="grid-a" aria-label="Throughput, cost and request stream">
+    <article class="panel p-chart">
+      <h2>Throughput <span class="aux">persisted sample history · last hour</span></h2>
+      <div class="chart-wrap">
+        <canvas id="chart" aria-label="Decode and prefill throughput over time"></canvas>
+        <div class="chart-legend">
+          <span><i style="background:var(--cyan)"></i>decode tok/s</span>
+          <span><i style="background:var(--violet)"></i>prefill tok/s</span>
+        </div>
+      </div>
     </article>
 
-    <article class="card wide">
-      <h2>Request stream <span class="aux">newest first · from engine</span>
-        <span class="aux" id="errChip" title="Requests in the visible window that finished with an error">errors 0/0</span></h2>
-      <div class="tablewrap">
-        <table id="streamTable">
+    <article class="panel p-cost">
+      <h2>Cost <span class="aux">notional</span></h2>
+      <div class="cost-big" id="costBig">$0.00</div>
+      <div class="cost-sub">since launch · local inference has no native billing</div>
+      <div class="cost-lines">
+        <div class="row"><span class="k">prompt</span><span class="v" id="costPromptTok">—</span><span class="v usd" id="costPromptUsd">—</span></div>
+        <div class="row"><span class="k">output</span><span class="v" id="costOutTok">—</span><span class="v usd" id="costOutUsd">—</span></div>
+        <div class="row"><span class="k">rates</span><span class="v" id="costRates">—</span></div>
+      </div>
+      <button class="rates-btn" id="ratesBtn">Set $ / Mtok rates</button>
+      <div class="note">Rates are yours to define — cost is token totals × rate, computed client-side.</div>
+    </article>
+
+    <article class="panel p-stream">
+      <h2>Request stream <span class="aux">newest first · last 12</span>
+        <span class="aux" id="errChip" title="Requests finishing in error among the visible rows — error-rate signal (REQUIREMENTS §4)">errors 0/12</span></h2>
+      <div class="table-wrap">
+        <table aria-label="Recent requests">
           <thead><tr>
             <th>time</th><th>id</th><th>prompt</th><th>reused</th><th>out</th>
-            <th>decode</th><th>ttft</th><th>finish</th>
+            <th>ttft</th><th>decode</th><th>hit</th><th>drafts</th><th>finish</th>
           </tr></thead>
           <tbody id="streamBody"></tbody>
         </table>
