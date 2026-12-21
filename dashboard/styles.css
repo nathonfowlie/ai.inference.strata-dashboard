@@ -189,26 +189,54 @@ dd{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;te
 .gauge-side{flex:1;min-width:0}
 @media (max-width:1080px){.hw-grid{grid-template-columns:1fr 1fr}}
 @media (max-width:700px){.hw-grid{grid-template-columns:1fr}}
-/* ---------- stream ---------- */
-.tablewrap{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-family:var(--mono);font-size:11.5px}
-th{
-  text-align:left;color:var(--muted);font-weight:500;font-size:10px;
-  letter-spacing:.12em;text-transform:uppercase;padding:4px 10px 8px 0;
-  border-bottom:1px solid var(--line);
-}
-td{padding:7px 10px 7px 0;border-bottom:1px solid rgba(124,138,160,.08);
-   font-variant-numeric:tabular-nums;white-space:nowrap}
-tbody tr{animation:rowin .4s ease}
-@keyframes rowin{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
-.pill{
-  display:inline-block;padding:2px 9px;border-radius:99px;font-size:10.5px;
-  color:var(--green);background:rgba(61,255,169,.09);border:1px solid rgba(61,255,169,.25);
-}
+/* ---------- throughput chart (mockup design) ---------- */
+.p-chart{min-height:230px;display:flex;flex-direction:column}
+.chart-wrap{position:relative;flex:1;min-height:170px}
+#chart{position:absolute;inset:0;width:100%;height:100%;margin:0}
+.chart-legend{position:absolute;top:2px;right:6px;display:flex;gap:12px;z-index:1}
+.chart-legend span{font:500 9.5px/1 var(--font-mono);color:var(--muted);
+  display:inline-flex;gap:5px;align-items:center}
+.chart-legend i{width:14px;height:2.5px;border-radius:2px}
+/* ---------- cost panel (mockup design) ---------- */
+.p-cost{display:flex;flex-direction:column}
+.cost-big{font:700 30px/1 var(--font-mono);color:var(--green);font-variant-numeric:tabular-nums;
+  text-shadow:0 0 20px rgba(61,255,169,.35);margin:4px 0 2px}
+.cost-sub{font:400 10px/1.5 var(--font-mono);color:var(--dim)}
+.cost-lines{margin-top:12px;border-top:1px dashed rgba(103,232,249,.14);padding-top:10px}
+.cost-lines .row{display:flex;align-items:center;gap:10px;margin-bottom:7px}
+.cost-lines .row .k{flex:none;width:52px;font:500 10px/1 var(--font-mono);color:var(--muted)}
+.cost-lines .row .v{font:500 11px/1 var(--font-mono);color:var(--text);margin-left:auto;
+  font-variant-numeric:tabular-nums;white-space:nowrap}
+.cost-lines .row .v.usd{margin-left:0;width:72px;text-align:right;color:var(--green)}
+.rates-btn{margin-top:auto;width:100%;padding:9px;border-radius:8px;cursor:pointer;
+  border:1px solid rgba(53,230,255,.3);background:var(--cyan-soft);color:var(--cyan);
+  font:600 10px/1 var(--font-display);letter-spacing:.2em;text-transform:uppercase;transition:.15s}
+.rates-btn:hover{box-shadow:0 0 14px rgba(53,230,255,.35);background:rgba(53,230,255,.2)}
+.rates-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+/* ---------- stream table (mockup design) ---------- */
+.p-stream{padding-bottom:8px}
+.table-wrap{overflow-x:auto}
+.table-wrap table{width:100%;border-collapse:collapse;font:400 11px/1 var(--font-mono)}
+.table-wrap thead th{font:600 9px/1 var(--font-display);letter-spacing:.18em;text-transform:uppercase;
+  color:var(--dim);text-align:right;padding:6px 10px;border-bottom:1px solid var(--border);white-space:nowrap}
+.table-wrap thead th:first-child,.table-wrap thead th:nth-child(2),
+.table-wrap tbody td:first-child,.table-wrap tbody td:nth-child(2){text-align:left}
+.table-wrap tbody td{padding:7px 10px;text-align:right;color:var(--muted);
+  border-bottom:1px solid rgba(103,232,249,.05);font-variant-numeric:tabular-nums;white-space:nowrap}
+.table-wrap tbody td b{color:var(--text);font-weight:500}
+.table-wrap tbody tr:hover td{background:rgba(53,230,255,.03)}
+.pill{display:inline-block;padding:3px 7px;border-radius:5px;font-size:9.5px;font-weight:500;
+  color:var(--green);background:rgba(61,255,169,.09);border:1px solid rgba(61,255,169,.25)}
 .pill.cancel{color:var(--amber);background:rgba(255,200,87,.09);border-color:rgba(255,200,87,.25)}
 .pill.length{color:var(--magenta);background:rgba(255,77,157,.09);border-color:rgba(255,77,157,.25)}
 .pill.error{color:var(--red);background:rgba(255,107,107,.10);border-color:rgba(255,107,107,.28)}
 .pill.other{color:var(--muted);background:rgba(124,138,160,.08);border-color:rgba(124,138,160,.25)}
+.hit-hi{color:var(--green)}
+.hit-mid{color:var(--amber)}
+/* ---------- phase-A grid (chart + cost + stream) ---------- */
+.grid-a{display:grid;gap:16px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:stretch}
+.grid-a .p-stream{grid-column:1/-1}
+@media (max-width:900px){.grid-a{grid-template-columns:1fr}}
 /* ---------- footer ---------- */
 footer{
   padding:10px 22px;border-top:1px solid var(--line);color:var(--muted);
