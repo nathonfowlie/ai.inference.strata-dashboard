@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STRATA · SIGNAL FIELD</title>
+<script type="importmap">
+{ "imports": { "three": "./three.module.min.js", "three/addons/": "./jsm/" } }
+</script>
+<style>
+:root{--cy:#35e6ff;--mg:#ff3df5;--rd:#ff2a44;--bg:#030509;--tx:#cfe9f5;--dim:#5d7a8c;--hot:#eaf7ff}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);
+ font-family:"Cascadia Code","JetBrains Mono",ui-monospace,Consolas,monospace}
+#scene{position:fixed;inset:0;display:block}
+#vig{position:fixed;inset:0;pointer-events:none;
+ background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(0,0,0,.55) 100%)}
+#leaders{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;
+ opacity:0;animation:fadeIn 1.4s ease 2.4s forwards}
+#leaders line{stroke:rgba(53,230,255,.26);stroke-width:1}
+body.alarm #leaders line{stroke:rgba(255,42,68,.4)}
+@keyframes fadeIn{to{opacity:1}}
+#title{position:fixed;top:22px;left:24px;pointer-events:none}
+#title h1{font-size:15px;letter-spacing:.44em;color:var(--hot);font-weight:600;
+ text-shadow:0 0 14px rgba(53,230,255,.55)}
+#title p{font-size:10px;color:var(--dim);letter-spacing:.18em;margin-top:5px}
+.chips{margin-top:8px;display:flex;gap:6px}
+.chip{font-size:9px;letter-spacing:.14em;padding:3px 8px;border:1px solid rgba(53,230,255,.3);
+ color:var(--cy);border-radius:2px;background:rgba(53,230,255,.05)}
+.chip.warn{border-color:rgba(255,176,0,.4);color:#ffb000;background:rgba(255,176,0,.05)}
+#spec{position:fixed;top:122px;left:24px;font-size:10px;line-height:1.75;color:var(--dim);
+ pointer-events:none;text-shadow:0 0 8px rgba(0,0,0,.8)}
+#spec b{color:var(--tx);font-weight:500}
+/* holographic cards — materialize one by one on load */
+.hud-box{position:fixed;width:236px;padding:10px 12px 11px;font-size:10.5px;
+ background:rgba(3,9,16,.66);border:1px solid rgba(53,230,255,.16);
+ backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+ box-shadow:0 0 24px rgba(0,0,0,.45),inset 0 0 18px rgba(53,230,255,.03);
+ opacity:0;animation:matIn .9s cubic-bezier(.2,.7,.3,1) forwards}
+.hud-box::before,.hud-box::after{content:"";position:absolute;width:9px;height:9px;
+ border:0 solid rgba(53,230,255,.75)}
+.hud-box::before{top:-1px;left:-1px;border-top-width:1px;border-left-width:1px}
+.hud-box::after{bottom:-1px;right:-1px;border-bottom-width:1px;border-right-width:1px}
+body.alarm .hud-box{border-color:rgba(255,42,68,.35);
+ box-shadow:0 0 24px rgba(0,0,0,.45),0 0 18px rgba(255,42,68,.12)}
+body.alarm .hud-box::before,body.alarm .hud-box::after{border-color:rgba(255,42,68,.8)}
+@keyframes matIn{from{opacity:0;transform:translateY(12px);filter:blur(4px)}
+ to{opacity:1;transform:none;filter:none}}
+#lblCore{left:37%;top:5%;animation-delay:1s}
+#lblCost{right:3.5%;top:4%;animation-delay:1.25s}
+#lblVram{right:3.5%;top:29%;animation-delay:1.5s}
+#lblIo{right:3.5%;top:44%;animation-delay:1.75s}
+#lblStream{right:3.5%;top:59%;animation-delay:2s}
+#lblExp{right:5%;bottom:12%;animation-delay:2.25s}
+#lblKv{left:3.5%;top:43%;animation-delay:2.5s}
+#lblHost{left:3.5%;top:62%;animation-delay:2.75s}
+.hud-box h3{font-size:9px;letter-spacing:.3em;color:var(--cy);font-weight:600;
+ margin-bottom:7px;text-transform:uppercase}
+.row{display:flex;justify-content:space-between;gap:8px;line-height:1.85;color:var(--dim)}
+.row b{color:var(--tx);font-weight:500;text-align:right}
+.bar{height:3px;background:rgba(53,230,255,.12);margin:3px 0 5px;position:relative;overflow:hidden}
+.bar i{position:absolute;top:0;bottom:0;left:0;width:0;
+ background:linear-gradient(90deg,var(--cy),var(--mg));
+ box-shadow:0 0 8px rgba(53,230,255,.6);transition:width .4s}
+#trace{display:block;width:220px;height:52px;margin:2px 0 7px;
+ background:rgba(53,230,255,.04);border:1px solid rgba(53,230,255,.12)}
+#streamList{max-height:96px;overflow:hidden}
+#streamList div{line-height:1.8;color:var(--dim)}
+#streamList b{color:var(--tx);font-weight:500}
+#foot{position:fixed;bottom:14px;left:0;right:0;text-align:center;font-size:9px;
+ letter-spacing:.22em;color:var(--dim);pointer-events:none}
+#pressureBtn{position:fixed;bottom:34px;right:18px;z-index:30;font:inherit;font-size:9.5px;
+ letter-spacing:.16em;color:var(--dim);background:rgba(3,9,16,.6);cursor:pointer;
+ border:1px solid rgba(53,230,255,.25);padding:6px 10px}
+#pressureBtn:hover{color:var(--cy);border-color:rgba(53,230,255,.6)}
+/* containment overlay — same pressure language as the shipped dashboard */
+#pressureOverlay{position:fixed;inset:0;z-index:40;display:none;align-items:center;
+ justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+#pressureOverlay.show{display:flex}
+.pcard{width:420px;padding:26px 28px;position:relative;
+ background:rgba(18,2,6,.88);border:1px solid rgba(255,59,82,.55);
+ box-shadow:0 0 46px rgba(255,40,70,.35),inset 0 0 34px rgba(255,40,70,.07);
+ animation:pThrob 2.4s ease-in-out infinite}
+.pcard h2{font-size:13px;letter-spacing:.3em;color:#ff5566;font-weight:600;
+ text-shadow:0 0 12px rgba(255,42,68,.8);margin-bottom:10px}
+.pcard p{font-size:11px;line-height:1.7;color:#ffb9c2;margin-bottom:12px}
+.pcard ul{list-style:none;margin-bottom:16px}
+.pcard li{font-size:10.5px;line-height:1.9;color:#ff8d99}
+.pcard li::before{content:"\25B8 ";color:var(--rd)}
+.pcard button{font:inherit;font-size:10px;letter-spacing:.2em;color:#ffd7dc;
+ background:rgba(255,42,68,.12);border:1px solid rgba(255,59,82,.5);
+ padding:8px 16px;cursor:pointer}
+.pcard button:hover{background:rgba(255,42,68,.25)}
+@keyframes pThrob{
+ 0%,100%{box-shadow:0 0 46px rgba(255,40,70,.35),inset 0 0 34px rgba(255,40,70,.07)}
+ 50%{box-shadow:0 0 70px rgba(255,40,70,.55),inset 0 0 44px rgba(255,40,70,.12)}}
+/* Motion policy: scene motion is unconditional (concept is a motion demo by
+   explicit request); prefers-reduced-motion only quiets DOM animations. */
+@media (prefers-reduced-motion: reduce){
+ .hud-box{opacity:1;animation:none}
+ #leaders{opacity:1;animation:none}
+ .pcard{animation:none}
+ .bar i{transition:none}
+}
+</style>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vig"></div>
+<svg id="leaders"></svg>
+
+<div id="title">
+ <h1>STRATA · SIGNAL FIELD</h1>
+ <p>expert residency as a holographic lattice</p>
+ <div class="chips">
+  <span class="chip">simulated telemetry</span>
+  <span class="chip warn">routing-pressure proxy</span>
+ </div>
+</div>
+
+<div id="spec">
+ reference config — captured from the live engine<br>
+ <b>qwen4-35b-a3b-ud-q4_k_xl</b> · v0.1.84 · ctx 131072<br>
+ kv k8v4 · prefill cap 4096 · arena 20,400 MiB<br>
+ experts 10,240 · slots 4,570 · cache 9,102 MiB<br>
+ conv-cache 6,144 MiB · min free 2,048 MiB<br>
+ spec 12 · MTP drafting · max 3 · min_p 0.50 · parallel 1
+</div>
+
+<div class="hud-box" id="lblCore">
+ <h3>decode core</h3>
+ <div class="row"><span>phase</span><b id="vPhase">—</b></div>
+ <div class="row"><span>decode</span><b id="vTok">—</b></div>
+ <div class="row"><span>prefill</span><b id="vPreT">—</b></div>
+ <div class="row"><span>prompt</span><b id="vPre">—</b></div>
+ <div class="row"><span>request</span><b id="vReq">—</b></div>
+ <div class="row"><span>queue</span><b id="vQueue">—</b></div>
+ <div class="row"><span>gpu</span><b id="vGpu">—</b></div>
+ <div class="row"><span>cache reuse</span><b id="vReuse">—</b></div>
+</div>
+
+<div class="hud-box" id="lblCost">
+ <h3>ledger</h3>
+ <canvas id="trace" width="220" height="52"></canvas>
+ <div class="row"><span>elapsed</span><b id="vElapsed">—</b></div>
+ <div class="row"><span>rate</span><b id="vRate">—</b></div>
+ <div class="row"><span>cost</span><b id="vCost">—</b></div>
+ <div class="row"><span>all time</span><b id="vAllTok">—</b></div>
+ <div class="row"><span>this launch</span><b id="vLaunchTok">—</b></div>
+ <div class="row"><span>requests</span><b id="vReqs">—</b></div>
+</div>
+
+<div class="hud-box" id="lblVram">
+ <h3>vram</h3>
+ <div class="row"><span>allocated</span><b id="vVram">—</b></div>
+ <div class="row"><span>free</span><b id="vVramFree">—</b></div>
+ <div class="row"><span>fill</span><b id="vVramPct">—</b></div>
+ <div class="bar"><i id="barVram"></i></div>
+</div>
+
+<div class="hud-box" id="lblIo">
+ <h3>i/o</h3>
+ <div class="row"><span>pcie rx</span><b id="vPcieRx">—</b></div>
+ <div class="row"><span>pcie tx</span><b id="vPcieTx">—</b></div>
+ <div class="row"><span>net rx</span><b id="vNetRx">—</b></div>
+ <div class="row"><span>net tx</span><b id="vNetTx">—</b></div>
+</div>
+
+<div class="hud-box" id="lblStream">
+ <h3>recent requests</h3>
+ <div id="streamList"></div>
+</div>
+
+<div class="hud-box" id="lblExp">
+ <h3>routing field</h3>
+ <div class="row"><span>slots</span><b id="vExp">—</b></div>
+ <div class="row"><span>cache hit</span><b id="vHit">—</b></div>
+ <div class="row"><span>conv-cache</span><b id="vConv">—</b></div>
+ <div class="bar"><i id="barExp"></i></div>
+</div>
+
+<div class="hud-box" id="lblKv">
+ <h3>kv cache</h3>
+ <div class="row"><span>resident</span><b id="vKv">—</b></div>
+ <div class="row"><span>fill</span><b id="vKvPct">—</b></div>
+ <div class="bar"><i id="barKv"></i></div>
+</div>
+
+<div class="hud-box" id="lblHost">
+ <h3>host</h3>
+ <div class="row"><span>system ram</span><b id="vRam">—</b></div>
+ <div class="row"><span>fill</span><b id="vRamPct">—</b></div>
+ <div class="bar"><i id="barRam"></i></div>
+ <div class="row"><span>cpu</span><b id="vCpu">—</b></div>
+</div>
+
+<div id="foot">concept B · simulated telemetry · no engine contact · one lattice cell per expert · three.js r160 offline</div>
+<button id="pressureBtn">simulate containment stress</button>
+<div id="pressureOverlay">
+ <div class="pcard">
+  <h2>CONTAINMENT STRESS</h2>
+  <p>Resource floor breached — field collapse imminent (simulated).</p>
+  <ul>
+   <li>VRAM free below floor — expert cache thrashing</li>
+   <li>Host RAM critically low — KV eviction risk</li>
+  </ul>
+  <button id="pressureAck">acknowledge</button>
+ </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+window.__errs = [];
+window.addEventListener('error', (e) => window.__errs.push(String(e.message)));
+
+const $ = (id) => document.getElementById(id);
+const ease = (t) => t * t * (3 - 2 * t);
+const fmt = (n) => n >= 1e9 ? (n / 1e9).toFixed(2) + 'B'
+              : n >= 1e6 ? (n / 1e6).toFixed(1) + 'M'
+              : n >= 1e3 ? (n / 1e3).toFixed(1) + 'k'
+              : String(Math.round(n));
+
+/* ---------- renderer / scene ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+renderer.setSize(innerWidth, innerHeight);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030509);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(0, 6.8, 15.5);
+camera.lookAt(0, 0.9, 0);
+
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.9, 0.55, 0.15));
+composer.addPass(new OutputPass());
+
+const CYAN = new THREE.Color(0x35e6ff), RED = new THREE.Color(0xff2a44), HOT = new THREE.Color(0xbff6ff);
+
+/* ---------- shared point shader: per-point colour, alpha and size ---------- */
+const pointMat = new THREE.ShaderMaterial({
+  vertexShader: `
+    attribute float aAlpha;
+    attribute vec3 aColor;
+    attribute float aSize;
+    varying float vA;
+    varying vec3 vC;
+    void main() {
+      vA = aAlpha;
+      vC = aColor;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0);
+      gl_PointSize = aSize * (300.0 / -mv.z);
+      gl_Position = projectionMatrix * mv;
+    }`,
+  fragmentShader: `
+    varying float vA;
+    varying vec3 vC;
+    void main() {
+      float d = length(gl_PointCoord - vec2(0.5));
+      float a = (1.0 - smoothstep(0.06, 0.5, d)) * vA;
+      if (a < 0.012) discard;
+      gl_FragColor = vec4(vC * a, a);
+    }`,
+  transparent: true,
+  blending: THREE.AdditiveBlending,
+  depthWrite: false,
+});
+
+/* ---------- ground grid (fades in during materialization) ---------- */
+const grid = new THREE.GridHelper(26, 34, 0x0e4152, 0x07293a);
+grid.position.y = -0.9;
+grid.material.transparent = true;
+grid.material.opacity = 0;
+scene.add(grid);
+
+/* ---------- the lattice: one cell per engine expert ---------- */
+const COLS = 128, ROWS = 80, NC = COLS * ROWS;   // 10,240 — one cell per expert
+const SP = 0.16;
+const SLOTS = 4570;                               // resident expert slots
+const cellX = new Float32Array(NC), cellZ = new Float32Array(NC);
+const X0 = -(COLS - 1) * SP / 2, Z0 = -(ROWS - 1) * SP / 2;
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+  const i = r * COLS + c;
+  cellX[i] = X0 + c * SP;
+  cellZ[i] = Z0 + r * SP;
+}
+/* blurred random field so residency clusters like real VRAM pressure */
+const raw = new Float32Array(NC);
+for (let i = 0; i < NC; i++) raw[i] = Math.random();
+const blur = new Float32Array(NC);
+for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
+  let s = 0, n = 0;
+  for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) {
+    const rr = r + dr, cc = c + dc;
+    if (rr < 0 || rr >= ROWS || cc < 0 || cc >= COLS) continue;
+    s += raw[rr * COLS + cc]; n++;
+  }
+  blur[r * COLS + c] = s / n;
+}
+const order = Array.from({ length: NC }, (_, i) => i).sort((a, b) => blur[b] - blur[a]);
+const resident = new Uint8Array(NC);
+for (let k = 0; k < SLOTS; k++) resident[order[k]] = 1;
+
+const elev = new Float32Array(NC), delay = new Float32Array(NC);
+const phase = new Float32Array(NC), energy = new Float32Array(NC);
+const dist = new Float32Array(NC), dist2 = new Float32Array(NC);
+const maxD = Math.hypot(COLS * SP / 2, ROWS * SP / 2);
+for (let i = 0; i < NC; i++) {
+  elev[i] = resident[i] ? 0.5 + blur[i] * 0.55 : 0.03 + blur[i] * 0.07;
+  delay[i] = (Math.hypot(cellX[i], cellZ[i]) / maxD) * 0.72 + Math.random() * 0.28;
+  phase[i] = Math.random() * Math.PI * 2;
+  dist[i] = Math.hypot(cellX[i], cellZ[i]);
+  dist2[i] = dist[i] * dist[i];
+}
+
+const latPos = new Float32Array(NC * 3);
+const latCol = new Float32Array(NC * 3);
+const latAlp = new Float32Array(NC);
+const latSiz = new Float32Array(NC);
+for (let i = 0; i < NC; i++) {
+  latPos[i * 3] = cellX[i]; latPos[i * 3 + 1] = 0; latPos[i * 3 + 2] = cellZ[i];
+  latSiz[i] = resident[i] ? 0.16 : 0.115;
+}
+const latGeo = new THREE.BufferGeometry();
+latGeo.setAttribute('position', new THREE.BufferAttribute(latPos, 3));
+latGeo.setAttribute('aColor', new THREE.BufferAttribute(latCol, 3));
+latGeo.setAttribute('aAlpha', new THREE.BufferAttribute(latAlp, 1));
+latGeo.setAttribute('aSize', new THREE.BufferAttribute(latSiz, 1));
+const lattice = new THREE.Points(latGeo, pointMat);
+lattice.frustumCulled = false;
+scene.add(lattice);
+
+/* ---------- radar sweep plane ---------- */
+const sweepMat = new THREE.MeshBasicMaterial({ color: 0x35e6ff, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const sweepPlane = new THREE.Mesh(new THREE.PlaneGeometry(13.5, 2.6), sweepMat);
+sweepPlane.rotation.y = Math.PI / 2;
+sweepPlane.position.y = 0.5;
+scene.add(sweepPlane);
+let sweepT = 0;
+
+/* ---------- decode pulse rings (rate scales with tok/s) ---------- */
+const rings = [];
+for (let i = 0; i < 6; i++) rings.push({ r: 0, active: false });
+let ringAcc = 0;
+function spawnRing() {
+  for (const rg of rings) if (!rg.active) { rg.active = true; rg.r = 0.15; return; }
+}
+
+/* ---------- token spire + rising motes ---------- */
+const spireMat = new THREE.MeshBasicMaterial({ color: 0x9ff3ff, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.1, 6.4, 12, 1, true), spireMat);
+spire.position.y = 3.2;
+scene.add(spire);
+let spirePhase = 0;
+
+const MOTE_N = 200;
+const moteP = [];
+for (let i = 0; i < MOTE_N; i++) moteP.push({ on: false, x: 0, y: -999, z: 0, sp: 0 });
+const motePos = new Float32Array(MOTE_N * 3);
+const moteCol = new Float32Array(MOTE_N * 3);
+const moteAlp = new Float32Array(MOTE_N);
+const moteSiz = new Float32Array(MOTE_N);
+for (let i = 0; i < MOTE_N; i++) {
+  moteCol[i * 3] = 0.72; moteCol[i * 3 + 1] = 0.95; moteCol[i * 3 + 2] = 1.0;
+  moteSiz[i] = 0.085;
+  motePos[i * 3 + 1] = -999;
+}
+const moteGeo = new THREE.BufferGeometry();
+moteGeo.setAttribute('position', new THREE.BufferAttribute(motePos, 3));
+moteGeo.setAttribute('aColor', new THREE.BufferAttribute(moteCol, 3));
+moteGeo.setAttribute('aAlpha', new THREE.BufferAttribute(moteAlp, 1));
+moteGeo.setAttribute('aSize', new THREE.BufferAttribute(moteSiz, 1));
+const motes = new THREE.Points(moteGeo, pointMat);
+motes.frustumCulled = false;
+scene.add(motes);
+let moteAcc = 0;
+
+/* ---------- request beams (arc in, hold, fade out) ---------- */
+const BEAM_N = 6, BEAM_SEG = 24;
+const beams = [];
+for (let i = 0; i < BEAM_N; i++) {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((BEAM_SEG + 1) * 3), 3));
+  const mat = new THREE.LineBasicMaterial({ color: 0x8be9ff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  const line = new THREE.Line(geo, mat);
+  line.frustumCulled = false;
+  scene.add(line);
+  beams.push({ line, mat, geo, t: 0, on: false });
+}
+function spawnBeam(x, z) {
+  for (const b of beams) {
+    if (b.on) continue;
+    b.on = true; b.t = 0;
+    const arr = b.geo.attributes.position.array;
+    const p1y = 3.6 + Math.random() * 1.2;
+    for (let s = 0; s <= BEAM_SEG; s++) {
+      const t = s / BEAM_SEG, it = 1 - t;
+      arr[s * 3]     = it * it * 0 + 2 * it * t * (x * 0.5) + t * t * x;
+      arr[s * 3 + 1] = it * it * 6.3 + 2 * it * t * p1y + t * t * 0.35;
+      arr[s * 3 + 2] = it * it * 0 + 2 * it * t * (z * 0.5) + t * t * z;
+    }
+    b.geo.attributes.position.needsUpdate = true;
+    return;
+  }
+}
+let beamAmb = 0;
+
+/* ---------- shockwave rings (expand and fade on request completion) ---------- */
+const circGeo = new THREE.BufferGeometry();
+{
+  const pts = [];
+  for (let s = 0; s <= 64; s++) {
+    const a = s / 64 * Math.PI * 2;
+    pts.push(new THREE.Vector3(Math.cos(a), 0, Math.sin(a)));
+  }
+  circGeo.setFromPoints(pts);
+}
+const waves = [];
+for (let i = 0; i < 6; i++) {
+  const mat = new THREE.LineBasicMaterial({ color: 0x8be9ff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  const line = new THREE.Line(circGeo, mat);
+  line.visible = false;
+  scene.add(line);
+  waves.push({ line, mat, r: 0, on: false });
+}
+function spawnWave(x, z) {
+  for (const w of waves) {
+    if (w.on) continue;
+    w.on = true; w.r = 0.15;
+    w.line.position.set(x, 0.3, z);
+    w.line.visible = true;
+    return;
+  }
+}
+
+/* ---------- leader lines ---------- */
+function anchorAt(x, y, z) { const o = new THREE.Object3D(); o.position.set(x, y, z); scene.add(o); return o; }
+const leaders = [];
+function addLeader(boxId, anchor) {
+  const ln = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+  $('leaders').appendChild(ln);
+  leaders.push({ box: $(boxId), ln, anchor });
+}
+addLeader('lblCore', anchorAt(0, 6.5, 0));
+addLeader('lblVram', anchorAt(6.8, 1.0, -3.2));
+addLeader('lblKv', anchorAt(-6.2, 0.8, 3.4));
+addLeader('lblExp', anchorAt(5.8, 0.9, 2.6));
+addLeader('lblHost', anchorAt(-7.9, 0.5, -1.6));
+addLeader('lblIo', anchorAt(7.9, 0.5, 1.9));
+const _v = new THREE.Vector3();
+function updateLeaders() {
+  const w = innerWidth, h = innerHeight;
+  for (const L of leaders) {
+    _v.copy(L.anchor.position).project(camera);
+    const x = (_v.x * 0.5 + 0.5) * w, y = (-_v.y * 0.5 + 0.5) * h;
+    const r = L.box.getBoundingClientRect();
+    L.ln.setAttribute('x1', r.left + r.width / 2);
+    L.ln.setAttribute('y1', r.top + r.height / 2);
+    L.ln.setAttribute('x2', x);
+    L.ln.setAttribute('y2', y);
+  }
+}
+
+/* ---------- simulated telemetry (same baselines as the reactor concept) ---------- */
+const sim = { phase: 'idle', tokS: 0, prompt: 0, promptTotal: 26000,
+              vramUsed: 15.96, kvUsed: 21500, hit: 0.9,
+              gpuUtil: 66, gpuTemp: 56, gpuPower: 164, cpu: 38.5,
+              ramUsed: 27.96, ramTotal: 29.43,
+              pcieRx: 25.5, pcieTx: 5.6, netRx: 0.9, netTx: 2.7,
+              reuse: 0.94, elapsed: 0, cost: 0,
+              genTok: 0, reqElapsed: 0, prefillTokS: 0, meanTokS: 0,
+              queue: 0, convHits: 37,
+              reqCount: 1284, allTok: 8.4e9, launchTok: 41.2e6 };
+window.__sim = sim;
+
+const reqList = [];
+for (let i = 0; i < 4; i++) reqList.push({
+  id: 'req-' + Math.random().toString(16).slice(2, 6),
+  tok: 2000 + Math.random() * 3000,
+  ts: 170 + Math.random() * 30,
+  hit: 0.8 + Math.random() * 0.15,
+});
+
+function pushRequest() {
+  reqList.unshift({ id: 'req-' + Math.random().toString(16).slice(2, 6),
+                    tok: sim.genTok, ts: sim.tokS, hit: sim.hit });
+  if (reqList.length > 6) reqList.pop();
+  sim.reqCount++;
+  sim.allTok += sim.genTok; sim.launchTok += sim.genTok;
+  const lx = (Math.random() * 2 - 1) * 9.5, lz = (Math.random() * 2 - 1) * 5.8;
+  spawnBeam(lx, lz);
+  spawnWave(lx, lz);
+}
+
+function renderStream() {
+  $('streamList').innerHTML = reqList.map(r =>
+    '<div>' + r.id + ' · <b>' + fmt(r.tok) + '</b> · ' + Math.round(r.ts) + ' t/s · ' +
+    Math.round(r.hit * 100) + '%</div>').join('');
+}
+
+/* ---------- ledger trace ---------- */
+const traceHist = [];
+const traceCtx = $('trace').getContext('2d');
+function drawTrace() {
+  const w = 220, h = 52;
+  traceCtx.clearRect(0, 0, w, h);
+  traceCtx.strokeStyle = 'rgba(255,61,245,.8)';
+  traceCtx.lineWidth = 1;
+  traceCtx.beginPath();
+  let started = false;
+  for (let i = 0; i < traceHist.length; i++) {
+    const x = (i / 59) * w;
+    const y = h - 2 - Math.min(1, traceHist[i].p / 1300) * (h - 6);
+    if (traceHist[i].p > 0) { started ? traceCtx.lineTo(x, y) : traceCtx.moveTo(x, y); started = true; }
+    else started = false;
+  }
+  traceCtx.stroke();
+  traceCtx.strokeStyle = 'rgba(53,230,255,.9)';
+  traceCtx.beginPath();
+  for (let i = 0; i < traceHist.length; i++) {
+    const x = (i / 59) * w;
+    const y = h - 2 - Math.min(1, traceHist[i].d / 220) * (h - 6);
+    i === 0 ? traceCtx.moveTo(x, y) : traceCtx.lineTo(x, y);
+  }
+  traceCtx.stroke();
+}
+
+/* ---------- sim tick + HUD writer ---------- */
+let phaseT = performance.now() / 1000;
+function tickSim() {
+  const phT = performance.now() / 1000;
+  if (sim.phase === 'decode') {
+    sim.tokS = 175 + (Math.random() * 44 - 22);
+    sim.genTok += sim.tokS * 0.1; sim.reqElapsed += 0.1;
+    sim.meanTokS += (sim.tokS - sim.meanTokS) * 0.05;
+    if (Math.random() < 0.02) sim.queue = Math.min(3, sim.queue + 1);
+    if (Math.random() < 0.06 && sim.queue > 0) sim.queue--;
+    if (phT - phaseT > 20) {
+      phaseT = phT; sim.phase = 'idle';
+      pushRequest();
+      sim.genTok = 0; sim.reqElapsed = 0; sim.prefillTokS = 0;
+    }
+  } else if (sim.phase === 'prefill') {
+    sim.tokS = 0;
+    sim.prefillTokS = 1050 + Math.random() * 200;
+    sim.prompt = Math.min(sim.promptTotal, sim.prompt + sim.prefillTokS * 0.1);
+    if (sim.prompt >= sim.promptTotal) {
+      sim.phase = 'decode'; phaseT = phT;
+      sim.promptTotal = 8000 + Math.floor(Math.random() * 30000);
+      sim.prompt = 0;
+    }
+  } else {
+    sim.tokS = 0; sim.prefillTokS = 0;
+    if (phT - phaseT > 3 + Math.random() * 3) {
+      sim.phase = 'prefill'; phaseT = phT;
+      sim.promptTotal = 8000 + Math.floor(Math.random() * 30000);
+      sim.prompt = 0;
+    }
+  }
+  /* drift the slow gauges */
+  const gt = sim.phase === 'decode' ? 88 : sim.phase === 'prefill' ? 97 : 45;
+  sim.gpuUtil += (gt + (Math.random() * 8 - 4) - sim.gpuUtil) * 0.08;
+  sim.gpuTemp += ((sim.phase === 'decode' ? 63 : sim.phase === 'prefill' ? 71 : 48) + (Math.random() * 3 - 1.5) - sim.gpuTemp) * 0.03;
+  sim.gpuPower += ((sim.phase === 'decode' ? 230 : sim.phase === 'prefill' ? 280 : 90) + (Math.random() * 20 - 10) - sim.gpuPower) * 0.05;
+  sim.cpu = Math.max(5, Math.min(98, sim.cpu + (Math.random() - 0.5) * 3));
+  sim.ramUsed = Math.max(24, Math.min(29, sim.ramUsed + (Math.random() - 0.5) * 0.3));
+  sim.vramUsed = Math.max(15.4, Math.min(15.95, sim.vramUsed + (Math.random() - 0.5) * 0.04));
+  sim.kvUsed = Math.max(0, sim.kvUsed + (sim.phase === 'decode' ? Math.random() * 30 : -Math.random() * 10));
+  sim.hit = Math.min(0.99, Math.max(0.5, sim.hit + (Math.random() - 0.5) * 0.02));
+  sim.pcieRx = Math.max(0, sim.pcieRx + (Math.random() - 0.5) * 6);
+  sim.pcieTx = Math.max(0, sim.pcieTx + (Math.random() - 0.5) * 2);
+  sim.netRx = Math.max(0, sim.netRx + (Math.random() - 0.5) * 1.2);
+  sim.netTx = Math.max(0, sim.netTx + (Math.random() - 0.5) * 1.6);
+  if (sim.phase === 'decode' && Math.random() < 0.02) sim.convHits++;
+  if (sim.phase !== 'idle') sim.elapsed += 0.1;
+
+  /* HUD writer */
+  $('vPhase').textContent = sim.phase === 'decode' ? 'decoding' : sim.phase === 'prefill' ? 'prefilling' : 'idle';
+  $('vTok').textContent = sim.tokS > 0
+    ? Math.round(sim.tokS) + ' tok/s' + (sim.meanTokS > 0 ? ' · μ' + Math.round(sim.meanTokS) : '') : '—';
+  $('vPreT').textContent = sim.prefillTokS > 0 ? Math.round(sim.prefillTokS) + ' tok/s' : '—';
+  $('vPre').textContent = fmt(sim.prompt) + ' / ' + fmt(sim.promptTotal);
+  $('vReq').textContent = sim.genTok > 0 ? fmt(sim.genTok) + ' · ' + sim.reqElapsed.toFixed(1) + 's' : '—';
+  $('vQueue').textContent = sim.queue === 0 ? '0' : sim.queue + ' waiting';
+  $('vGpu').textContent = Math.round(sim.gpuUtil) + '% · ' + Math.round(sim.gpuTemp) + '°C · ' + Math.round(sim.gpuPower) + 'W';
+  $('vReuse').textContent = Math.round(sim.reuse * 100) + '%';
+  const vt = 15.92;
+  $('vVram').textContent = sim.vramUsed.toFixed(2) + ' GiB';
+  $('vVramFree').textContent = Math.max(0, Math.round((vt - sim.vramUsed) * 1024)) + ' MiB';
+  const vp = Math.min(1, sim.vramUsed / vt);
+  $('vVramPct').textContent = (vp * 100).toFixed(1) + '%';
+  $('barVram').style.width = (vp * 100) + '%';
+  $('vKv').textContent = Math.round(sim.kvUsed).toLocaleString() + ' tokens';
+  const kp = Math.min(1, sim.kvUsed / 32768);
+  $('vKvPct').textContent = (kp * 100).toFixed(1) + '%';
+  $('barKv').style.width = (kp * 100) + '%';
+  $('vExp').textContent = '4,570 / 10,240';
+  $('vHit').textContent = Math.round(sim.hit * 100) + '%';
+  $('vConv').textContent = sim.convHits + '+ hits · 4 slots';
+  $('barExp').style.width = (4570 / 10240 * 100) + '%';
+  $('vRam').textContent = sim.ramUsed.toFixed(1) + ' / ' + sim.ramTotal.toFixed(2) + ' GiB';
+  const rp = Math.min(1, sim.ramUsed / sim.ramTotal);
+  $('vRamPct').textContent = (rp * 100).toFixed(1) + '%';
+  $('barRam').style.width = (rp * 100) + '%';
+  $('vCpu').textContent = Math.round(sim.cpu) + '%';
+  $('vPcieRx').textContent = sim.pcieRx.toFixed(1) + ' MB/s';
+  $('vPcieTx').textContent = sim.pcieTx.toFixed(1) + ' MB/s';
+  $('vNetRx').textContent = sim.netRx.toFixed(1) + ' MB/s';
+  $('vNetTx').textContent = sim.netTx.toFixed(1) + ' MB/s';
+  const mm = String(Math.floor(sim.elapsed / 60)).padStart(2, '0');
+  const ss = String(Math.floor(sim.elapsed % 60)).padStart(2, '0');
+  $('vElapsed').textContent = mm + ':' + ss;
+  const rate = sim.phase === 'decode' ? sim.tokS : sim.phase === 'prefill' ? sim.prefillTokS : 0;
+  $('vRate').textContent = rate > 0 ? Math.round(rate) + ' tok/s' : 'idle';
+  sim.cost += rate * 0.1 * 0.0000004;
+  $('vCost').textContent = '$' + sim.cost.toFixed(4);
+  $('vAllTok').textContent = fmt(sim.allTok) + ' tok';
+  $('vLaunchTok').textContent = fmt(sim.launchTok) + ' tok';
+  $('vReqs').textContent = sim.reqCount.toLocaleString();
+
+  traceHist.push({ d: sim.phase === 'decode' ? sim.tokS : 0,
+                   p: sim.phase === 'prefill' ? sim.prefillTokS : 0 });
+  if (traceHist.length > 60) traceHist.shift();
+  drawTrace();
+  renderStream();
+}
+setInterval(tickSim, 100);
+tickSim();
+
+/* ---------- pressure (containment stress) ---------- */
+let pressureOn = false, pressureLerp = 0;
+function setPressure(on) {
+  pressureOn = on;
+  document.body.classList.toggle('alarm', on);
+  $('pressureOverlay').classList.toggle('show', on);
+}
+window.__concept = { setPressure };
+window.__field = { mat: () => matT };
+$('pressureBtn').addEventListener('click', () => setPressure(true));
+$('pressureAck').addEventListener('click', () => setPressure(false));
+
+/* ---------- lattice update ---------- */
+let loadSmooth = 0.1;
+function updateLattice(now, dt, sweepOn, sweepPos) {
+  const decayF = Math.exp(-dt * 1.7);
+  for (let i = 0; i < NC; i++) {
+    const mf = Math.min(1, Math.max(0, (matT * 1.35 - delay[i] * 0.35) / 0.3));
+    if (mf <= 0) { latAlp[i] = 0; continue; }
+    let e = energy[i] * decayF;
+    if (sweepOn) {
+      const d = cellX[i] - sweepPos;
+      if (d > -1.5 && d < 1.5) { const b = Math.exp(-d * d * 2.0); if (b > e) e = b; }
+    }
+    for (let k = 0; k < 6; k++) {
+      const rg = rings[k];
+      if (!rg.active) continue;
+      const rd = dist[i] - rg.r;
+      if (rd > -1.3 && rd < 1.3) { const b = Math.exp(-rd * rd * 2.6) * 0.95; if (b > e) e = b; }
+    }
+    if (dist2[i] < 42) {
+      const b = Math.exp(-dist2[i] * 0.14) * loadSmooth * 0.5;
+      if (b > e) e = b;
+    }
+    energy[i] = e;
+    const sh = 0.5 + 0.5 * Math.sin(now * 1.4 + phase[i]);
+    const y = (resident[i] ? elev[i] : elev[i]) * mf + e * 0.22 - (1 - mf) * 2.6;
+    latPos[i * 3 + 1] = y;
+    let r, g, b, a;
+    if (resident[i]) {
+      r = 0.16 + e * 0.84; g = 0.62 + e * 0.38; b = 1.0;
+      a = (0.30 + e * 0.7 + sh * 0.08) * mf;
+    } else {
+      r = 0.72 + e * 0.28; g = 0.14 + e * 0.3; b = 0.62 + e * 0.38;
+      a = (0.13 + e * 0.55) * mf;
+    }
+    if (pressureLerp > 0.01) {
+      r += (1.05 - r) * pressureLerp * 0.85;
+      g *= 1 - pressureLerp * 0.65;
+      b *= 1 - pressureLerp * 0.6;
+    }
+    latCol[i * 3] = r; latCol[i * 3 + 1] = g; latCol[i * 3 + 2] = b;
+    latAlp[i] = Math.min(1, a);
+  }
+  latGeo.attributes.position.needsUpdate = true;
+  latGeo.attributes.aColor.needsUpdate = true;
+  latGeo.attributes.aAlpha.needsUpdate = true;
+}
+
+/* ---------- frame loop ---------- */
+let matT = 0, last = performance.now();
+window.__frames = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const nowMs = performance.now();
+  const dt = Math.min(0.05, (nowMs - last) / 1000);
+  last = nowMs;
+  const now = nowMs * 0.001;
+
+  loadSmooth += ((sim.phase === 'decode' ? Math.min(1, sim.tokS / 200)
+                : sim.phase === 'prefill' ? 0.8 : 0.12) - loadSmooth) * Math.min(1, dt * 2);
+  pressureLerp += ((pressureOn ? 1 : 0) - pressureLerp) * Math.min(1, dt * 3);
+  matT = Math.min(1, matT + dt / 3.2);
+
+  /* radar sweep: 6.4 s travel inside an 8 s cycle */
+  sweepT += dt;
+  const swPh = sweepT % 8;
+  const sweepOn = swPh < 6.4;
+  const sweepPos = -11.2 + (Math.min(swPh, 6.4) / 6.4) * 22.4;
+  const swEdge = Math.max(0, Math.min(1, swPh / 0.5, (6.4 - swPh) / 0.5));
+  sweepMat.opacity = sweepOn ? 0.055 * swEdge * ease(matT) : 0;
+  sweepPlane.position.x = sweepPos;
+
+  /* decode pulse rings */
+  if (sim.phase === 'decode') {
+    ringAcc += dt * (0.35 + sim.tokS / 85);
+    while (ringAcc >= 1) { ringAcc -= 1; spawnRing(); }
+  } else ringAcc = 0;
+  for (const rg of rings) {
+    if (!rg.active) continue;
+    rg.r += dt * 4.2;
+    if (rg.r > 13.5) rg.active = false;
+  }
+
+  grid.material.opacity = 0.4 * ease(Math.min(1, matT * 1.3));
+  updateLattice(now, dt, sweepOn, sweepPos);
+
+  /* spire */
+  spirePhase += dt * (1.4 + sim.tokS / 22);
+  const th = Math.sin(spirePhase);
+  const ez = ease(matT);
+  spireMat.opacity = ez * (0.06 + Math.min(1, sim.tokS / 210) * 0.5) * (1 + th * 0.22);
+  spire.scale.x = spire.scale.z = 1 + th * 0.16;
+  spire.scale.y = Math.max(0.001, ez);
+  spire.position.y = 3.2 * ez;
+  spireMat.color.copy(HOT).lerp(RED, pressureLerp);
+
+  /* motes */
+  moteAcc += dt * (1.2 + sim.tokS / 5) * ez;
+  while (moteAcc >= 1) {
+    moteAcc -= 1;
+    for (let i = 0; i < MOTE_N; i++) if (!moteP[i].on) {
+      const p = moteP[i];
+      p.on = true; p.y = 0.1; p.sp = 1.2 + Math.random() * 1.4;
+      p.x = (Math.random() - 0.5) * 0.22; p.z = (Math.random() - 0.5) * 0.22;
+      break;
+    }
+  }
+  for (let i = 0; i < MOTE_N; i++) {
+    const p = moteP[i];
+    if (!p.on) continue;
+    p.y += p.sp * dt;
+    const k = p.y / 6.6;
+    if (k >= 1) { p.on = false; moteAlp[i] = 0; motePos[i * 3 + 1] = -999; continue; }
+    motePos[i * 3] = p.x; motePos[i * 3 + 1] = p.y; motePos[i * 3 + 2] = p.z;
+    moteAlp[i] = Math.sin(Math.PI * k) * 0.85 * ez;
+  }
+  moteGeo.attributes.position.needsUpdate = true;
+  moteGeo.attributes.aAlpha.needsUpdate = true;
+
+  /* beams */
+  if (sim.phase === 'decode') {
+    beamAmb += dt * (0.22 + sim.tokS / 320);
+    while (beamAmb >= 1) {
+      beamAmb -= 1;
+      spawnBeam((Math.random() * 2 - 1) * 9.5, (Math.random() * 2 - 1) * 5.8);
+    }
+  } else beamAmb = 0;
+  for (const b of beams) {
+    if (!b.on) continue;
+    b.t += dt;
+    const k = b.t / 1.7;
+    if (k >= 1) { b.on = false; b.mat.opacity = 0; continue; }
+    b.mat.opacity = 0.8 * Math.sin(Math.PI * k);
+    b.mat.color.copy(HOT).lerp(RED, pressureLerp);
+  }
+
+  /* shockwaves */
+  for (const w of waves) {
+    if (!w.on) continue;
+    w.r += dt * 4.6;
+    if (w.r > 5.8) { w.on = false; w.line.visible = false; w.mat.opacity = 0; continue; }
+    w.line.scale.setScalar(w.r);
+    w.mat.opacity = 0.85 * (1 - w.r / 5.8);
+    w.mat.color.copy(HOT).lerp(RED, pressureLerp);
+  }
+
+  /* camera drift */
+  const camA = now * 0.000045;
+  camera.position.x = Math.sin(camA) * 2.2;
+  camera.position.y = 6.8 + Math.sin(now * 0.35) * 0.12;
+  camera.position.z = 15.5 - (1 - Math.cos(camA)) * 5;
+  camera.lookAt(0, 0.9, 0);
+
+  updateLeaders();
+  composer.render();
+  window.__frames++;
+  if (!window.__ready) window.__ready = true;
+}
+frame();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
