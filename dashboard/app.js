@@ -161,11 +161,77 @@ async function pollStatus() {
     $('lSpan').textContent = t.since ? fmtDur(nowS() - t.since) : '—';
 
     renderStream(j.requests || []);
+    checkPressure(j);
   } catch (err) {
     $('statusDot').className = 'dot err';
     $('statusText').textContent = 'OFFLINE';
   }
 }
+
+/* ---------- pressure warning (#19) ---------- */
+/* Fires on resource FLOORS, not utilisation. GPU at 95% while decoding is the
+   machine working, not under pressure — warning on util would cry wolf. The
+   engine pre-allocates VRAM, so vram_free_mib rests around ~700 MiB; the floor
+   catches genuine starvation, not the normal steady state. */
+const PRESS = {
+  vramFloorMiB: 256,   // engine.vram_free_mib below this = VRAM pressure
+  ramFloorPct: 3,      // system RAM available % below this = memory pressure
+  queueHoldS: 10,      // live.queued > 0 continuously this long = compute pressure
+  active: false,       // a floor is breached right now
+  dismissed: false,    // acknowledged; re-arms once all floors clear
+  queueSince: null,    // nowS() when the queue first went non-zero
+  clearSince: null,    // nowS() when all-clear began (modal lingers 3 s past it)
+};
+window.__pressure = PRESS;   // test hook: raise a floor to exercise the overlay
+
+function pressureReasons(j) {
+  const eng = j.engine || {}, live = j.live || {}, gpu = j.gpu || {};
+  const out = [];
+  const free = eng.vram_free_mib;
+  if (typeof free === 'number' && free < PRESS.vramFloorMiB)
+    out.push('VRAM free ' + Math.round(free) + ' MiB — below the ' +
+             PRESS.vramFloorMiB + ' MiB floor');
+  if (gpu.ram_total) {
+    const avail = (gpu.ram_total - gpu.ram_used) / gpu.ram_total * 100;
+    if (avail < PRESS.ramFloorPct)
+      out.push('System RAM available ' + avail.toFixed(1) + '% — below the ' +
+               PRESS.ramFloorPct + '% floor');
+  }
+  if ((live.queued || 0) > 0) {
+    if (PRESS.queueSince === null) PRESS.queueSince = nowS();
+    const held = nowS() - PRESS.queueSince;
+    if (held >= PRESS.queueHoldS)
+      out.push('Queue ' + live.queued + ' — sustained ' + Math.round(held) + ' s');
+  } else {
+    PRESS.queueSince = null;
+  }
+  return out;
+}
+function checkPressure(j) {
+  const modal = $('pressureModal');
+  if (!modal) return;
+  const reasons = pressureReasons(j);
+  if (reasons.length) {
+    PRESS.clearSince = null;
+    if (!PRESS.active) { PRESS.active = true; PRESS.dismissed = false; }
+    $('pressureReasons').innerHTML = reasons.map(r => '<li>' + r + '</li>').join('');
+    if (!PRESS.dismissed) modal.hidden = false;
+  } else if (PRESS.active) {
+    if (PRESS.clearSince === null) PRESS.clearSince = nowS();
+    else if (nowS() - PRESS.clearSince >= 3) {
+      PRESS.active = false; PRESS.dismissed = false; PRESS.queueSince = null;
+      modal.hidden = true;
+    }
+  }
+}
+function dismissPressure() {
+  PRESS.dismissed = true;
+  $('pressureModal').hidden = true;
+}
+$('pressureAck').addEventListener('click', dismissPressure);
+$('pressureModal').addEventListener('click', (e) => {
+  if (e.target === $('pressureModal')) dismissPressure();
+});
 
 /* ---------- Phase B: expert routing field + memory hierarchy ---------- */
 /* The field is a routing-pressure PROXY. The engine exposes no per-expert or

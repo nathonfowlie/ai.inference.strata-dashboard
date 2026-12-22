@@ -352,3 +352,35 @@ canvas{width:100%;height:120px;display:block;margin:6px 0 2px}
     grid-template-areas:"kpis" "hero" "chart" "gpu" "cpu" "net" "cache" "cost" "stream";}
   .p-hero{min-height:420px}
 }
+
+/* Pressure warning (#19) — the dashboard's only red state. Transparent black
+   backdrop, red-glow text, slow 2.4 s throb. Under prefers-reduced-motion the
+   global animation rule gates the throb; the static glow remains. */
+.pressure{position:fixed;inset:0;z-index:200;display:flex;align-items:center;
+  justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.pressure[hidden]{display:none}
+.pressure-card{min-width:380px;max-width:540px;padding:26px 30px 22px;
+  border:1px solid rgba(255,59,82,.55);border-radius:10px;background:rgba(18,2,6,.88);
+  box-shadow:0 0 46px rgba(255,40,70,.35),inset 0 0 34px rgba(255,40,70,.07);
+  animation:pThrob 2.4s ease-in-out infinite}
+.pressure-card h2{color:#ff4d63;letter-spacing:.28em;text-transform:uppercase;
+  font-size:15px;font-weight:600;margin:0 0 4px;
+  text-shadow:0 0 12px rgba(255,60,85,.9),0 0 34px rgba(255,60,85,.45);
+  animation:pGlow 2.4s ease-in-out infinite}
+.pressure .psub{color:rgba(255,150,160,.75);font-size:11px;letter-spacing:.14em;
+  text-transform:uppercase;margin:0 0 14px}
+.pressure ul{list-style:none;display:flex;flex-direction:column;gap:6px;
+  margin:0 0 18px;padding:0}
+.pressure li{font:12px ui-monospace,Consolas,monospace;color:#ffd7dc;
+  border-left:2px solid rgba(255,59,82,.6);padding:5px 10px;
+  background:rgba(255,59,82,.07)}
+.pressure button{background:transparent;border:1px solid rgba(255,59,82,.55);
+  color:#ff8494;padding:7px 20px;letter-spacing:.22em;text-transform:uppercase;
+  font-size:10.5px;cursor:pointer;border-radius:4px}
+.pressure button:hover{background:rgba(255,59,82,.14);color:#fff}
+@keyframes pThrob{
+  0%,100%{box-shadow:0 0 30px rgba(255,40,70,.25),inset 0 0 26px rgba(255,40,70,.05)}
+  50%{box-shadow:0 0 62px rgba(255,40,70,.5),inset 0 0 42px rgba(255,40,70,.12)}}
+@keyframes pGlow{
+  0%,100%{text-shadow:0 0 10px rgba(255,60,85,.7),0 0 26px rgba(255,60,85,.35)}
+  50%{text-shadow:0 0 18px rgba(255,60,85,1),0 0 50px rgba(255,60,85,.6)}}
