@@ -148,6 +148,8 @@ async function pollStatus() {
     $('uptime').textContent = t.since ? fmtDur(nowS() - t.since) : '—';
     renderLiveChip(l);
     renderKpis(j);
+    renderHero(j);
+    renderCache(j);
 
     $('launchSince').textContent = t.since ? 'since ' + fmtClock(t.since) : '';
     $('tPrompt').textContent = fmtTok(t.prompt_tokens);
@@ -163,6 +165,173 @@ async function pollStatus() {
     $('statusDot').className = 'dot err';
     $('statusText').textContent = 'OFFLINE';
   }
+}
+
+/* ---------- Phase B: expert routing field + memory hierarchy ---------- */
+/* The field is a routing-pressure PROXY. The engine exposes no per-expert or
+   per-layer activation stream, so the cell grid is laid out from real engine
+   config (one cell per expert; resident cells = expert_slots) and animated by
+   measured throughput and hit-rate. Nothing drawn here is a measured
+   activation — see the "routing-pressure proxy" label in the panel header. */
+const FIELD = (() => {
+  const COLS = 128, ROWS = 80, N = COLS * ROWS;   // 10,240 cells — one per engine expert
+  const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cv = null, c = null, w = 0, h = 0, statics = null, builtSlots = 0;
+  let grid = new Uint8Array(N);
+  let residentArr = [], nonResidentArr = [];
+  let pulses = [], spawnAcc = 0, last = 0;
+  const S = { hit: 0.9, tokS: 0 };
+
+  function buildResident(count) {
+    grid = new Uint8Array(N);
+    let placed = 0, guard = 0;
+    const centers = [];
+    for (let i = 0; i < 16; i++) centers.push([Math.random() * COLS, Math.random() * ROWS]);
+    while (placed < count && guard < N * 6) {
+      guard++;
+      const ctr = centers[(Math.random() * centers.length) | 0];
+      let x = ctr[0] | 0, y = ctr[1] | 0;
+      for (let s = 0; s < 50 && placed < count; s++) {
+        const idx = y * COLS + x;
+        if (!grid[idx]) { grid[idx] = 1; placed++; }
+        x = clamp(x + ((Math.random() * 3) | 0) - 1, 0, COLS - 1);
+        y = clamp(y + ((Math.random() * 3) | 0) - 1, 0, ROWS - 1);
+      }
+    }
+    residentArr = []; nonResidentArr = [];
+    for (let i = 0; i < N; i++) (grid[i] ? residentArr : nonResidentArr).push(i);
+  }
+
+  function drawStatics() {
+    statics = document.createElement('canvas');
+    statics.width = Math.max(1, Math.round(w * dpr));
+    statics.height = Math.max(1, Math.round(h * dpr));
+    const sc = statics.getContext('2d');
+    sc.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const cw = w / COLS, ch = h / ROWS, pad = Math.min(cw, ch) * 0.22, s = Math.min(cw, ch) - pad;
+    for (let i = 0; i < N; i++) {
+      const x = (i % COLS) * cw + pad / 2, y = ((i / COLS) | 0) * ch + pad / 2;
+      sc.fillStyle = grid[i] ? 'rgba(53,230,255,0.34)' : 'rgba(30,44,72,0.65)';
+      sc.fillRect(x, y, s, s);
+    }
+  }
+
+  function resize() {
+    if (!cv) return;
+    const r = cv.parentElement.getBoundingClientRect();
+    w = Math.max(4, Math.floor(r.width));
+    h = Math.max(4, Math.floor(r.height));
+    cv.width = Math.max(1, Math.round(w * dpr));
+    cv.height = Math.max(1, Math.round(h * dpr));
+    drawStatics();
+  }
+
+  function frame(now) {
+    requestAnimationFrame(frame);
+    if (!c || w < 4) return;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.clearRect(0, 0, cv.width, cv.height);
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (statics) c.drawImage(statics, 0, 0, w, h);
+    spawnAcc += dt * (8 + S.tokS / 9);
+    while (spawnAcc >= 1) {
+      spawnAcc--;
+      const hit = Math.random() < S.hit;
+      const arr = hit ? residentArr : nonResidentArr;
+      if (!arr.length) continue;
+      pulses.push({ i: arr[(Math.random() * arr.length) | 0], t0: now, life: 480 + Math.random() * 420, hit });
+    }
+    const cw = w / COLS, ch = h / ROWS, pad = Math.min(cw, ch) * 0.22, s = Math.min(cw, ch) - pad;
+    for (let k = pulses.length - 1; k >= 0; k--) {
+      const p = pulses[k], age = (now - p.t0) / p.life;
+      if (age >= 1) { pulses.splice(k, 1); continue; }
+      const a = 1 - age;
+      const x = (p.i % COLS) * cw + pad / 2 - 1, y = ((p.i / COLS) | 0) * ch + pad / 2 - 1;
+      const col = p.hit ? '53,230,255' : '255,77,157';
+      c.shadowColor = `rgba(${col},${a})`;
+      c.shadowBlur = 11 * a;
+      c.fillStyle = p.hit ? `rgba(255,255,255,${0.9 * a})` : `rgba(${col},${0.85 * a})`;
+      c.fillRect(x, y, s + 2, s + 2);
+    }
+    c.shadowBlur = 0;
+    if (RM) return; // RM: skip the decorative sweep (movement). Routing pulses above are
+                    // opacity fades at fixed cells, not motion, so they stay under reduced-motion.
+    const sx = ((now / 7000) % 1) * w;
+    const g = c.createLinearGradient(sx - 70, 0, sx, 0);
+    g.addColorStop(0, 'rgba(53,230,255,0)');
+    g.addColorStop(1, 'rgba(53,230,255,0.09)');
+    c.fillStyle = g;
+    c.fillRect(sx - 70, 0, 70, h);
+    c.fillStyle = 'rgba(53,230,255,0.30)';
+    c.fillRect(sx, 0, 1.4, h);
+  }
+
+  function init() {
+    cv = $('field');
+    if (!cv) return;
+    c = cv.getContext('2d');
+    resize();
+    window.addEventListener('resize', resize);
+    requestAnimationFrame((t) => { last = t; frame(t); });
+  }
+
+  return {
+    init,
+    setResident(slots) {
+      if (slots && slots !== builtSlots) { buildResident(slots); drawStatics(); builtSlots = slots; }
+    },
+    setState(hit, tokS) { S.hit = hit; S.tokS = tokS || 0; },
+  };
+})();
+
+function renderHero(j) {
+  const e = j.engine || {}, l = j.live || {}, t = j.totals || {};
+  const rq = (j.requests || []).slice(0, 12);
+  const slots = e.expert_slots, experts = e.experts;
+  if (slots) FIELD.setResident(slots);
+  const hits = rq.map((r) => r.hit_rate).filter((v) => v != null);
+  const hit = hits.length ? hits.reduce((a, b) => a + b, 0) / hits.length : 0.9;
+  FIELD.setState(hit, l.tok_s || 0);
+  $('hHit').textContent = hits.length ? fmtF(hit * 100, 1) + '%' : '—';
+  $('hResident').textContent = slots != null ? fmtInt(slots) : '—';
+  const rx = (j.gpu || {}).gpu_pcie_rx_mb;
+  $('hPcie').textContent = rx != null ? fmtF(rx, 1) : '—';
+  $('heroAux').textContent = experts
+    ? fmtInt(experts) + ' experts · ' + fmtInt(slots) + ' resident · routing-pressure proxy'
+    : 'routing-pressure proxy';
+  const acc = t.drafts_accepted, off = t.drafts_offered;
+  if (off > 0) {
+    const pct = clamp((acc / off) * 100, 0, 100);
+    $('draftBar').style.width = pct.toFixed(1) + '%';
+    $('draftAcc').textContent = fmtTok(acc);
+    $('draftOff').textContent = fmtTok(off);
+  }
+}
+
+function renderCache(j) {
+  const e = j.engine || {}, cc = j.conversation_cache || {}, g = j.gpu || {};
+  const parts = [];
+  if (e.kv_resident != null) parts.push('KV resident ' + fmtInt(e.kv_resident) + ' blocks' + (e.kv ? ' (' + e.kv + ')' : ''));
+  if (e.expert_cache_mib != null) parts.push('expert cache ' + fmtF(e.expert_cache_mib / 1024, 2) + ' GiB');
+  if (e.arena_mib != null) parts.push('arena ' + fmtF(e.arena_mib / 1024, 1) + ' GiB');
+  $('cacheVram').textContent = parts.length ? parts.join(' · ') : '—';
+  const used = g.gpu_mem_used, tot = g.gpu_mem_total;
+  $('cacheVramCap').textContent = (used != null && tot)
+    ? fmtF(used / GB, 1) + ' / ' + fmtF(tot / GB, 1) + ' GiB' : '—';
+  const budget = cc.budget_mib != null ? cc.budget_mib : e.conversation_cache_mib;
+  $('convCacheCap').textContent = budget != null ? fmtInt(budget) + ' MiB' : '—';
+  const ram = ['conversation cache'];
+  if (cc.parked != null) ram.push('parked ' + fmtInt(cc.parked));
+  if (cc.evictions != null) ram.push('evictions ' + fmtInt(cc.evictions));
+  if (cc.refused_total != null) ram.push('refused ' + fmtInt(cc.refused_total));
+  $('cacheRam').textContent = ram.join(' · ');
+  $('cacheSsdCap').textContent = cc.disk_on ? 'disk tier on' : 'disk tier off';
+  const ssd = [];
+  if (cc.disk_files != null) ssd.push(fmtInt(cc.disk_files) + ' files');
+  if (cc.disk_mib != null) ssd.push(fmtF(cc.disk_mib, 1) + ' MiB');
+  $('cacheSsd').textContent = ssd.length ? ssd.join(' · ') : '—';
 }
 
 function renderStream(rows) {
@@ -216,20 +385,12 @@ async function pollTotals() {
     $('aMissed').style.color = at.missed_launches > 0 ? 'var(--amber)' : '';
     $('aSpan').textContent = at.first_capture ? fmtDur(nowS() - at.first_capture) : '—';
 
-    const first = at.first_capture
-      ? new Date(at.first_capture * 1000).toLocaleString('en-GB', { hour12: false })
-      : '—';
-    $('coverageNote').textContent =
-      (at.coverage_note ||
-        'all-time totals are a lower bound across engine restarts.') +
-      ` First capture: ${first}.`;
-
     const c = j.collector || {};
     $('footCollector').textContent =
       `collector: ${c.db_bytes != null ? (c.db_bytes / 1048576).toFixed(1) + ' MB' : '?'} store · ` +
       `${fmtInt(c.samples_total)} samples · last sample ${fmtClock(c.last_sample_t)}`;
   } catch (err) {
-    $('coverageNote').textContent = 'collector store unavailable — ' + err.message;
+    /* collector store unavailable — totals keep their last values */
   }
 }
 
@@ -444,8 +605,26 @@ $('ratesSave').addEventListener('click', () => {
 });
 
 /* ---------- boot ---------- */
-pollStatus(); pollHardware(); pollTotals(); pollHistory();
-setInterval(pollStatus, 2000);
-setInterval(pollHardware, 2000);
-setInterval(pollTotals, 5000);
-setInterval(pollHistory, 5000);
+FIELD.init();
+/* 0.5 s refresh cadence for every panel. guard() skips a tick while the
+   previous poll is still in flight, so a slow or hung engine can't stack
+   overlapping requests (the server serialises engine fetches behind a lock). */
+const POLL_MS = 500;
+function guard(fn) {
+  let busy = false;
+  return async () => {
+    if (busy) return;
+    busy = true;
+    try { await fn(); } finally { busy = false; }
+  };
+}
+const pStatus = guard(pollStatus);
+const pHardware = guard(pollHardware);
+const pTotals = guard(pollTotals);
+const pHistory = guard(pollHistory);
+pStatus();
+pHardware(); pTotals(); pHistory();
+setInterval(pStatus, POLL_MS);
+setInterval(pHardware, POLL_MS);
+setInterval(pTotals, POLL_MS);
+setInterval(pHistory, POLL_MS);

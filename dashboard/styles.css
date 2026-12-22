@@ -114,7 +114,6 @@ header{
 /* ---------- layout ---------- */
 main{padding:0;flex:1;display:flex;flex-direction:column;gap:16px}
 .totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:16px}
 .card{
   background:var(--panel);border:1px solid var(--line);border-radius:14px;
   padding:16px 18px;backdrop-filter:blur(6px);
@@ -143,7 +142,6 @@ dt{color:var(--muted);font-size:12px}
 dd{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;text-align:right}
 .note{margin-top:10px;font-size:11px;color:var(--muted);line-height:1.5}
 /* ---------- hardware panels (approved mockup design) ---------- */
-.hw-grid{display:grid;grid-template-columns:minmax(300px,1.2fr) 1fr 1fr;gap:16px}
 .panel{
   border:1px solid var(--border);border-radius:var(--r);
   background:var(--panel);backdrop-filter:blur(8px);
@@ -187,8 +185,6 @@ dd{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;te
 .gauge .ctr b{font:700 21px/1 var(--font-mono);color:var(--text);font-variant-numeric:tabular-nums}
 .gauge .ctr small{display:block;font:600 8px/1 var(--font-display);letter-spacing:.18em;color:var(--muted);margin-top:4px}
 .gauge-side{flex:1;min-width:0}
-@media (max-width:1080px){.hw-grid{grid-template-columns:1fr 1fr}}
-@media (max-width:700px){.hw-grid{grid-template-columns:1fr}}
 /* ---------- throughput chart (mockup design) ---------- */
 .p-chart{min-height:230px;display:flex;flex-direction:column}
 .chart-wrap{position:relative;flex:1;min-height:170px}
@@ -233,10 +229,6 @@ dd{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums;te
 .pill.other{color:var(--muted);background:rgba(124,138,160,.08);border-color:rgba(124,138,160,.25)}
 .hit-hi{color:var(--green)}
 .hit-mid{color:var(--amber)}
-/* ---------- phase-A grid (chart + cost + stream) ---------- */
-.grid-a{display:grid;gap:16px;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);align-items:stretch}
-.grid-a .p-stream{grid-column:1/-1}
-@media (max-width:900px){.grid-a{grid-template-columns:1fr}}
 /* ---------- footer ---------- */
 footer{
   padding:10px 22px;border-top:1px solid var(--line);color:var(--muted);
@@ -270,4 +262,93 @@ dialog button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 canvas{width:100%;height:120px;display:block;margin:6px 0 2px}
 @media (prefers-reduced-motion:reduce){
   *,*::before,*::after{animation:none!important;transition:none!important}
+}
+
+/* ---------- Phase B: unified grid, expert routing field, memory hierarchy ---------- */
+.grid{
+  display:grid;gap:14px;
+  grid-template-columns:300px minmax(0,1fr) 330px;
+  grid-template-areas:
+    "kpis  kpis   kpis"
+    "gpu   hero   cache"
+    "cpu   hero   cost"
+    "net   chart  cost"
+    "stream stream stream";
+}
+.kpis{grid-area:kpis}
+.p-gpu{grid-area:gpu}
+.p-cpu{grid-area:cpu}
+.p-net{grid-area:net}
+.p-hero{grid-area:hero}
+.p-chart{grid-area:chart}
+.p-cache{grid-area:cache}
+.p-cost{grid-area:cost}
+.p-stream{grid-area:stream}
+
+/* Expert routing field (hero) — routing-pressure proxy over real engine data */
+.p-hero{display:flex;flex-direction:column;min-height:520px}
+.hero-wrap{position:relative;flex:1;min-height:340px;border-radius:8px;overflow:hidden;
+  border:1px solid rgba(103,232,249,.08);background:rgba(3,6,12,.5)}
+#field{position:absolute;inset:0;width:100%;height:100%;display:block;margin:0}
+.hero-overlay{position:absolute;inset:0;pointer-events:none;
+  display:flex;flex-direction:column;justify-content:space-between;padding:12px}
+.hero-top{display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.hero-stat{background:rgba(3,6,12,.72);border:1px solid var(--border);border-radius:8px;
+  padding:8px 12px;backdrop-filter:blur(4px)}
+.hero-stat .n{font:700 20px/1 var(--font-mono);color:var(--cyan);font-variant-numeric:tabular-nums;
+  text-shadow:0 0 14px rgba(53,230,255,.5)}
+.hero-stat .n.mg{color:var(--magenta);text-shadow:0 0 14px rgba(255,77,157,.5)}
+.hero-stat .t{font:600 8.5px/1 var(--font-display);letter-spacing:.2em;color:var(--muted);
+  text-transform:uppercase;margin-top:5px}
+.hero-bottom{display:flex;gap:14px;align-items:center;flex-wrap:wrap}
+.legend{display:flex;gap:12px;flex-wrap:wrap;align-items:center;background:rgba(3,6,12,.72);
+  border:1px solid var(--border);border-radius:8px;padding:7px 12px;backdrop-filter:blur(4px)}
+.legend span{display:inline-flex;align-items:center;gap:6px;font:500 9.5px/1 var(--font-mono);color:var(--muted)}
+.legend i{width:8px;height:8px;border-radius:2px;flex:none}
+.drafts{margin-left:auto;background:rgba(3,6,12,.72);border:1px solid var(--border);
+  border-radius:8px;padding:7px 12px;min-width:190px;backdrop-filter:blur(4px)}
+.drafts .t{font:600 8.5px/1 var(--font-display);letter-spacing:.18em;color:var(--muted);text-transform:uppercase}
+.drafts .bar{height:4px;background:rgba(103,232,249,.12);border-radius:2px;margin-top:6px;overflow:hidden}
+.drafts .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));
+  box-shadow:0 0 8px rgba(139,123,255,.7);transition:width .6s}
+.drafts .n{font:500 10px/1 var(--font-mono);color:var(--text);margin-top:6px}
+
+/* Memory hierarchy (cache tiers) */
+.tier{border:1px solid var(--border);border-radius:8px;padding:10px 12px;margin-bottom:10px;
+  background:rgba(3,6,12,.4);position:relative;overflow:hidden}
+.tier:last-child{margin-bottom:0}
+.tier .th{display:flex;align-items:baseline;gap:8px}
+.tier .th b{font:700 11px/1 var(--font-display);letter-spacing:.14em}
+.tier .th .cap{font:500 10px/1 var(--font-mono);color:var(--muted);margin-left:auto}
+.tier .td{font:400 9.5px/1.5 var(--font-mono);color:var(--dim);margin-top:5px}
+.tier.vram{border-left:2px solid var(--cyan)}
+.tier.ram{border-left:2px solid var(--violet)}
+.tier.ssd{border-left:2px solid var(--dim);opacity:.55}
+.tier.vram b{color:var(--cyan)}
+.tier.ram b{color:var(--violet)}
+.tier.ssd b{color:var(--muted)}
+.tier .flow{position:absolute;right:10px;top:10px;width:5px;height:5px;border-radius:50%;
+  background:var(--cyan);box-shadow:0 0 8px var(--cyan);animation:flowDot 2.2s linear infinite}
+.tier.ram .flow{background:var(--violet);box-shadow:0 0 8px var(--violet);animation-delay:.7s}
+@keyframes flowDot{
+  0%{opacity:0;transform:translateY(-4px)}
+  25%{opacity:1}
+  75%{opacity:1}
+  100%{opacity:0;transform:translateY(26px)}
+}
+
+@media (max-width:1280px){
+  .grid{grid-template-columns:280px minmax(0,1fr);
+    grid-template-areas:
+      "kpis kpis"
+      "gpu  hero"
+      "cpu  hero"
+      "net  chart"
+      "cache cost"
+      "stream stream";}
+}
+@media (max-width:860px){
+  .grid{grid-template-columns:1fr;
+    grid-template-areas:"kpis" "hero" "chart" "gpu" "cpu" "net" "cache" "cost" "stream";}
+  .p-hero{min-height:420px}
 }
