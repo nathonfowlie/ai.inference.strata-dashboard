@@ -54,15 +54,18 @@ body.alarm .hud-box .bar i{background:linear-gradient(90deg,var(--rd),#ff8b9a);
   box-shadow:0 0 8px var(--rd)}
 
 #lblCore{left:37%;top:5%}
-#lblVram{right:3.5%;top:23%}
+#lblVram{right:3.5%;top:29%}
 #lblKv{left:3.5%;top:43%}
-#lblExp{right:5%;bottom:31%}
+#lblExp{right:5%;bottom:12%}
 #lblHost{left:3.5%;top:62%}
-#lblIo{right:3.5%;top:45%}
-#lblCost{right:3.5%;top:6%}
+#lblIo{right:3.5%;top:44%}
+#lblCost{right:3.5%;top:4%}
+#lblStream{right:3.5%;top:59%}
 #spec{position:fixed;top:122px;left:24px;z-index:5;font:9.5px/1.7 ui-monospace,Consolas,monospace;
   letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
 #spec b{color:#9fc3d5;font-weight:600}
+#trace{display:block;width:100%;height:52px;margin:2px 0 8px;background:rgba(53,230,255,.04);
+  border:1px solid rgba(53,230,255,.12);border-radius:2px}
 
 #foot{position:fixed;left:24px;bottom:20px;z-index:5;font-size:9px;
   letter-spacing:.18em;text-transform:uppercase;color:var(--dim);max-width:60%}
@@ -134,13 +137,16 @@ body.alarm .hud-box .bar i{background:linear-gradient(90deg,var(--rd),#ff8b9a);
   <div>kv k8v4 · prefill cap 4096 · arena 20,400 MiB</div>
   <div>experts 10,240 · slots 4,570 · cache 9,102 MiB</div>
   <div>conv-cache 6,144 MiB · min free 2,048 MiB</div>
+  <div>spec 12 · MTP drafting · max 3 · min_p 0.50 · parallel 1</div>
 </div>
 
 <div class="hud-box" id="lblCore">
   <h3>Reactor core</h3>
   <div class="row"><span>phase</span><b id="vPhase">idle</b></div>
   <div class="row"><span>decode</span><b id="vTok">—</b></div>
+  <div class="row"><span>prefill</span><b id="vPreT">—</b></div>
   <div class="row"><span>prompt</span><b id="vPre">—</b></div>
+  <div class="row"><span>request</span><b id="vReq">—</b></div>
   <div class="row"><span>queue</span><b id="vQueue">0</b></div>
   <div class="row"><span>gpu</span><b id="vGpu">—</b></div>
   <div class="row"><span>cache reuse</span><b id="vReuse">—</b></div>
@@ -149,6 +155,7 @@ body.alarm .hud-box .bar i{background:linear-gradient(90deg,var(--rd),#ff8b9a);
 <div class="hud-box" id="lblVram">
   <h3>Containment · VRAM</h3>
   <div class="row"><span>allocated</span><b id="vVram">—</b></div>
+  <div class="row"><span>free</span><b id="vVramFree">—</b></div>
   <div class="row"><span>fill</span><b id="vVramPct">—</b></div>
   <div class="bar"><i id="barVram" style="width:0%"></i></div>
 </div>
@@ -164,6 +171,7 @@ body.alarm .hud-box .bar i{background:linear-gradient(90deg,var(--rd),#ff8b9a);
   <h3>Routing field</h3>
   <div class="row"><span>slots</span><b id="vExp">—</b></div>
   <div class="row"><span>cache hit</span><b id="vHit">—</b></div>
+  <div class="row"><span>conv-cache</span><b id="vConv">—</b></div>
   <div class="bar"><i id="barExp" style="width:0%"></i></div>
 </div>
 
@@ -185,9 +193,18 @@ body.alarm .hud-box .bar i{background:linear-gradient(90deg,var(--rd),#ff8b9a);
 
 <div class="hud-box" id="lblCost">
   <h3>Ledger</h3>
+  <canvas id="trace" width="220" height="52"></canvas>
   <div class="row"><span>elapsed</span><b id="vElapsed">—</b></div>
   <div class="row"><span>rate</span><b id="vRate">—</b></div>
   <div class="row"><span>cost</span><b id="vCost">$0.0000</b></div>
+  <div class="row"><span>all-time</span><b id="vAllTok">—</b></div>
+  <div class="row"><span>this launch</span><b id="vLaunchTok">—</b></div>
+  <div class="row"><span>requests</span><b id="vReqs">—</b></div>
+</div>
+
+<div class="hud-box" id="lblStream">
+  <h3>Recent requests</h3>
+  <div id="streamList"><div class="row"><span>—</span><b>idle</b></div></div>
 </div>
 
 <div id="foot">concept · simulated telemetry · no engine contact · expert field is a routing-pressure proxy · three.js r160 offline</div>
@@ -630,8 +647,74 @@ const sim = { phase: 'idle', tokS: 0, prompt: 0, promptTotal: 26000,
               gpuUtil: 66, gpuTemp: 56, gpuPower: 164, cpu: 38.5,
               ramUsed: 27.96, ramTotal: 29.43,
               pcieRx: 25.5, pcieTx: 5.6, netRx: 0.9, netTx: 2.7,
-              reuse: 0.94, elapsed: 0, cost: 0 };
+              reuse: 0.94, elapsed: 0, cost: 0,
+              genTok: 0, reqElapsed: 0, prefillTokS: 0, meanTokS: 0,
+              queue: 0, queueHold: 0, convHits: 37,
+              reqCount: 1284, allTok: 8.4e9, launchTok: 41.2e6 };
 window.__sim = sim;
+
+/* recent-request ledger + stream list */
+const reqList = [];
+function pushRequest() {
+  reqList.unshift({ id: 'req-' + Math.random().toString(16).slice(2, 6),
+                    tok: sim.genTok, tokS: sim.tokS, hit: sim.hit });
+  sim.reqCount++; sim.launchTok += sim.genTok; sim.allTok += sim.genTok;
+  let oldest = orbs[0];
+  for (const o of orbs) if (o.age > oldest.age) oldest = o;
+  oldest.age = 0; oldest.ang = Math.random() * Math.PI * 2;
+}
+function renderStream() {
+  const el = $('streamList');
+  el.innerHTML = reqList.length
+    ? reqList.map(r => `<div class="row"><span>${r.id}</span><b>${(r.tok / 1000).toFixed(1)}k · ${r.tokS.toFixed(0)} t/s · ${(r.hit * 100).toFixed(0)}%</b></div>`).join('')
+    : '<div class="row"><span>—</span><b>idle</b></div>';
+}
+
+/* throughput trace (last ~6 s) */
+const traceCv = $('trace'), traceCtx = traceCv.getContext('2d');
+const traceHist = [];
+function drawTrace() {
+  traceHist.push({ d: sim.tokS, p: sim.phase === 'prefill' ? sim.prefillTokS : 0 });
+  if (traceHist.length > 60) traceHist.shift();
+  const w = traceCv.width, h = traceCv.height;
+  traceCtx.clearRect(0, 0, w, h);
+  const plot = (key, color) => {
+    traceCtx.strokeStyle = color; traceCtx.lineWidth = 1.2; traceCtx.beginPath();
+    traceHist.forEach((s, i) => {
+      const x = i / 59 * w;
+      const y = h - 3 - Math.min(1, s[key] / 1300) * (h - 8);
+      i ? traceCtx.lineTo(x, y) : traceCtx.moveTo(x, y);
+    });
+    traceCtx.stroke();
+  };
+  plot('p', 'rgba(139,123,255,.9)');
+  plot('d', 'rgba(53,230,255,.9)');
+}
+
+/* request orbit — one fading marker per completed request */
+const orbs = [];
+const orbGroup = new THREE.Group();
+for (let i = 0; i < 14; i++) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({
+    color: 0x9ff3ff, transparent: true, opacity: 0,
+    blending: THREE.AdditiveBlending, depthWrite: false }));
+  s.scale.setScalar(0.16);
+  orbGroup.add(s);
+  orbs.push({ spr: s, ang: i / 14 * Math.PI * 2, age: 99 });
+}
+orbs[0].age = 4; orbs[1].age = 11; orbs[2].age = 19; orbs[3].age = 26; orbs[4].age = 8;
+orbGroup.position.y = 0.4;
+scene.add(orbGroup);
+function updateOrbits(dt) {
+  for (const o of orbs) {
+    if (o.age >= 30) { o.spr.material.opacity = 0; continue; }
+    o.age += dt;
+    if (!RM) o.ang += dt * 0.12;
+    o.spr.position.set(Math.cos(o.ang) * 8.6, 0, Math.sin(o.ang) * 8.6);
+    o.spr.material.opacity = Math.max(0, 0.85 * (1 - o.age / 30));
+  }
+}
+
 let phT = 0;
 const VRAM_TOTAL_GIB = 16.304, KV_TOTAL = 32768, EXP_TOTAL = 10240, EXP_SLOTS = 4570;
 
@@ -649,10 +732,16 @@ function tickSim() {
   } else if (sim.phase === 'prefill') {
     sim.prompt = Math.min(sim.promptTotal, sim.prompt + (4200 + Math.random() * 600 - 300) * dt);
     sim.kvUsed = 8000 + (sim.prompt / sim.promptTotal) * 14000;
+    sim.prefillTokS = 1050 + Math.random() * 200;
     if (sim.prompt >= sim.promptTotal) { phT = 0; sim.phase = 'decode'; }
   } else {
     sim.tokS = 175 + (Math.random() * 44 - 22);
-    if (phT > 20) { phT = 0; sim.phase = 'idle'; }
+    sim.genTok += sim.tokS * 0.1;
+    sim.reqElapsed += 0.1;
+    sim.meanTokS += (sim.tokS - sim.meanTokS) * 0.05;
+    if (sim.queueHold > 0) { sim.queueHold -= 0.1; if (sim.queueHold <= 0) sim.queue = 0; }
+    else if (Math.random() < 0.015) { sim.queue = 1; sim.queueHold = 3 + Math.random() * 4; }
+    if (phT > 20) { phT = 0; sim.phase = 'idle'; pushRequest(); sim.genTok = 0; sim.reqElapsed = 0; }
   }
   sim.vramUsed = 15.7 + Math.random() * 0.45;
   sim.hit = 0.82 + Math.random() * 0.14;
@@ -667,6 +756,7 @@ function tickSim() {
   sim.netRx = 0.6 + Math.random() * 0.8;
   sim.netTx = (hot ? 3.2 : 1.4) + Math.random() * 1.2;
   sim.reuse = 0.9 + Math.random() * 0.08;
+  if (hot && Math.random() < 0.04) sim.convHits++;
   sim.elapsed += 0.1;
   sim.cost += (hot ? 0.42 : pre ? 0.3 : 0.05) / 3600 * 0.1;
 
@@ -678,7 +768,7 @@ function tickSim() {
   cExp.fillMat.uniforms.uFill.value = ef;
 
   $('vPhase').textContent = sim.phase;
-  $('vTok').textContent = sim.phase === 'decode' ? sim.tokS.toFixed(0) + ' tok/s' : '—';
+  $('vTok').textContent = sim.phase === 'decode' ? sim.tokS.toFixed(0) + ' tok/s · μ' + sim.meanTokS.toFixed(0) : '—';
   $('vPre').textContent = sim.phase === 'prefill'
     ? ((sim.prompt / 1000).toFixed(1) + 'k / ' + (sim.promptTotal / 1000).toFixed(0) + 'k')
     : (sim.phase === 'decode' ? 'complete' : '—');
@@ -708,6 +798,18 @@ function tickSim() {
   $('vElapsed').textContent = mm + ':' + ss;
   $('vRate').textContent = '$0.42/h · $0.05/h idle';
   $('vCost').textContent = '$' + sim.cost.toFixed(4);
+  $('vPreT').textContent = sim.phase === 'prefill' ? sim.prefillTokS.toFixed(0) + ' tok/s' : '—';
+  $('vReq').textContent = sim.phase === 'decode'
+    ? (sim.genTok / 1000).toFixed(1) + 'k · ' + sim.reqElapsed.toFixed(1) + 's'
+    : sim.phase === 'prefill' ? 'pending' : '—';
+  $('vQueue').textContent = sim.queue ? '1 waiting' : '0';
+  $('vVramFree').textContent = Math.round((VRAM_TOTAL_GIB - sim.vramUsed) * 1024) + ' MiB';
+  $('vConv').textContent = sim.convHits + ' hits · 4 slots';
+  $('vAllTok').textContent = (sim.allTok / 1e9).toFixed(2) + 'B tok';
+  $('vLaunchTok').textContent = (sim.launchTok / 1e6).toFixed(1) + 'M tok';
+  $('vReqs').textContent = sim.reqCount.toLocaleString();
+  renderStream();
+  drawTrace();
 }
 setInterval(tickSim, 100);
 tickSim();
@@ -761,6 +863,7 @@ function frame() {
   updateEruption(dt, sim.tokS, pressure);
   updateHolo(dt, sim.tokS, sim.hit, pressureLerp > 0.5);
   updateArcs(now, loadSmooth);
+  updateOrbits(dt);
   updateLeaders();
 
   composer.render();
