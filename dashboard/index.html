@@ -35,50 +35,21 @@
 </header>
 
 <main>
-  <section class="kpis" aria-label="Key metrics">
-    <div class="kpi accent"><div class="lbl">Throughput</div><div class="val"><span id="kTok">—</span> <em>tok/s</em></div>
-      <div class="sub">session mean <span id="kTokMean">—</span></div><canvas id="sparkTok"></canvas></div>
-    <div class="kpi"><div class="lbl">TTFT</div><div class="val"><span id="kTtft">—</span> <em>s</em></div>
-      <div class="sub">first engine token</div><canvas id="sparkTtft"></canvas></div>
-    <div class="kpi"><div class="lbl">Expert hit</div><div class="val"><span id="kHit">—</span> <em>%</em></div>
-      <div class="sub">decode cache · PCIe rx <span id="kPcie">—</span> MB/s</div><canvas id="sparkHit"></canvas></div>
-    <div class="kpi"><div class="lbl">Queue</div><div class="val" id="kQueue">—</div>
-      <div class="sub">waiting for a slot</div></div>
-    <div class="kpi" title="Engine counters reset on every restart — all-time totals (since first capture) accumulate collector-side, see REQUIREMENTS §2 / #2"><div class="lbl">Tokens served</div><div class="val"><span id="kTokens">—</span></div> <div class="sub">since launch · prompt <span id="kPrompt">—</span> · out <span id="kOut">—</span></div></div>
-    <div class="kpi"><div class="lbl">Est. cost</div><div class="val" id="kCost">—</div>
-      <div class="sub">$ / Mtok rates · click to edit</div>
-      <button class="rate-link" id="rateLink" aria-label="Edit cost rates"></button></div>
-  </section>
-
-  <section class="totals" aria-label="Token totals">
-    <article class="card">
-      <h2>This launch <span class="aux" id="launchSince">—</span></h2>
-      <div class="bigtok"><span id="tPrompt">—</span><small>input tokens this launch</small></div>
-      <dl class="kv">
-        <div><dt>requests</dt><dd id="lRequests">—</dd></div>
-        <div><dt>cache-reused</dt><dd id="lReused">—</dd></div>
-        <div><dt>output tokens</dt><dd id="lOutput">—</dd></div>
-        <div><dt>drafts acc/off</dt><dd id="lDrafts">—</dd></div>
-        <div><dt>engine span</dt><dd id="lSpan">—</dd></div>
-      </dl>
-    </article>
-    <article class="card alltime">
-      <h2>All-time <span class="aux">collector-accumulated</span></h2>
-      <div class="bigtok"><span id="aPrompt">—</span><small>input tokens · ≥ observed</small></div>
-      <dl class="kv">
-        <div><dt>requests</dt><dd id="aRequests">—</dd></div>
-        <div><dt>cache-reused</dt><dd id="aReused">—</dd></div>
-        <div><dt>output tokens</dt><dd id="aOutput">—</dd></div>
-        <div><dt>drafts acc/off</dt><dd id="aDrafts">—</dd></div>
-        <div><dt>launches tracked</dt><dd id="aLaunches">—</dd></div>
-        <div><dt>missed offline</dt><dd id="aMissed">—</dd></div>
-        <div><dt>span</dt><dd id="aSpan">—</dd></div>
-      </dl>
-      <p class="note" id="coverageNote">waiting for collector…</p>
-    </article>
-  </section>
-
-  <section class="hw-grid" aria-label="Hardware">
+  <div class="grid" aria-label="Hardware, expert routing field, memory hierarchy, throughput, cost and request stream">
+    <section class="kpis" aria-label="Key metrics">
+      <div class="kpi accent"><div class="lbl">Throughput</div><div class="val"><span id="kTok">—</span> <em>tok/s</em></div>
+        <div class="sub">session mean <span id="kTokMean">—</span></div><canvas id="sparkTok"></canvas></div>
+      <div class="kpi"><div class="lbl">TTFT</div><div class="val"><span id="kTtft">—</span> <em>s</em></div>
+        <div class="sub">first engine token</div><canvas id="sparkTtft"></canvas></div>
+      <div class="kpi"><div class="lbl">Expert hit</div><div class="val"><span id="kHit">—</span> <em>%</em></div>
+        <div class="sub">decode cache · PCIe rx <span id="kPcie">—</span> MB/s</div><canvas id="sparkHit"></canvas></div>
+      <div class="kpi"><div class="lbl">Queue</div><div class="val" id="kQueue">—</div>
+        <div class="sub">waiting for a slot</div></div>
+      <div class="kpi" title="Engine counters reset on every restart — all-time totals (since first capture) accumulate collector-side, see REQUIREMENTS §2 / #2"><div class="lbl">Tokens served</div><div class="val"><span id="kTokens">—</span></div> <div class="sub">since launch · prompt <span id="kPrompt">—</span> · out <span id="kOut">—</span></div></div>
+      <div class="kpi"><div class="lbl">Est. cost</div><div class="val" id="kCost">—</div>
+        <div class="sub">$ / Mtok rates · click to edit</div>
+        <button class="rate-link" id="rateLink" aria-label="Edit cost rates"></button></div>
+    </section>
     <article class="panel p-gpu">
       <h2>GPU <span class="aux" id="gpuName">—</span></h2>
       <div class="gauge-wrap">
@@ -109,11 +80,51 @@
       <h2>Network <span class="aux" id="netIface">—</span></h2>
       <div class="row"><span class="k">rx</span><div class="bar green"><i id="bNetRx"></i></div><span class="v" id="vNetRx">—</span></div>
       <div class="row"><span class="k">tx</span><div class="bar green"><i id="bNetTx"></i></div><span class="v" id="vNetTx">—</span></div>
-      <div class="note">NIC counters sampled in-engine via psutil (loopback + physical).</div>
     </article>
-  </section>
 
-  <section class="grid-a" aria-label="Throughput, cost and request stream">
+    <section class="panel p-hero" aria-label="Expert routing field">
+      <h2>Expert routing field <span class="aux" id="heroAux">routing-pressure proxy</span></h2>
+      <div class="hero-wrap" id="heroWrap">
+        <canvas id="field"></canvas>
+        <div class="hero-overlay">
+          <div class="hero-top">
+            <div class="hero-stat"><div class="n" id="hHit">—</div><div class="t">decode hit rate</div></div>
+            <div class="hero-stat"><div class="n" id="hResident">—</div><div class="t">resident slots</div></div>
+            <div class="hero-stat"><div class="n mg" id="hPcie">—</div><div class="t">pcie rx mb/s</div></div>
+          </div>
+          <div class="hero-bottom">
+            <div class="legend">
+              <span><i style="background:rgba(53,230,255,.75)"></i>resident</span>
+              <span><i style="background:#fff;box-shadow:0 0 6px #fff"></i>routed · hit</span>
+              <span><i style="background:var(--magenta);box-shadow:0 0 6px var(--magenta)"></i>routed · pcie miss</span>
+              <span><i style="background:#1e2c48"></i>evicted</span>
+            </div>
+            <div class="drafts">
+              <div class="t">MTP draft acceptance</div>
+              <div class="bar"><i id="draftBar" style="width:0%"></i></div>
+              <div class="n"><span id="draftAcc">—</span> / <span id="draftOff">—</span> accepted</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel p-cache" aria-label="Memory hierarchy">
+      <h2>Memory hierarchy</h2>
+      <div class="tier vram"><span class="flow"></span>
+        <div class="th"><b>VRAM</b><span class="cap" id="cacheVramCap">—</span></div>
+        <div class="td" id="cacheVram">—</div>
+      </div>
+      <div class="tier ram"><span class="flow"></span>
+        <div class="th"><b>RAM</b><span class="cap" id="convCacheCap">—</span></div>
+        <div class="td" id="cacheRam">—</div>
+      </div>
+      <div class="tier ssd">
+        <div class="th"><b>SSD</b><span class="cap" id="cacheSsdCap">—</span></div>
+        <div class="td" id="cacheSsd">—</div>
+      </div>
+    </section>
+
     <article class="panel p-chart">
       <h2>Throughput <span class="aux">persisted sample history · last hour</span></h2>
       <div class="chart-wrap">
@@ -135,7 +146,6 @@
         <div class="row"><span class="k">rates</span><span class="v" id="costRates">—</span></div>
       </div>
       <button class="rates-btn" id="ratesBtn">Set $ / Mtok rates</button>
-      <div class="note">Rates are yours to define — cost is token totals × rate, computed client-side.</div>
     </article>
 
     <article class="panel p-stream">
@@ -150,6 +160,33 @@
           <tbody id="streamBody"></tbody>
         </table>
       </div>
+    </article>
+  </div>
+
+  <section class="totals" aria-label="Token totals">
+    <article class="card">
+      <h2>This launch <span class="aux" id="launchSince">—</span></h2>
+      <div class="bigtok"><span id="tPrompt">—</span><small>input tokens this launch</small></div>
+      <dl class="kv">
+        <div><dt>requests</dt><dd id="lRequests">—</dd></div>
+        <div><dt>cache-reused</dt><dd id="lReused">—</dd></div>
+        <div><dt>output tokens</dt><dd id="lOutput">—</dd></div>
+        <div><dt>drafts acc/off</dt><dd id="lDrafts">—</dd></div>
+        <div><dt>engine span</dt><dd id="lSpan">—</dd></div>
+      </dl>
+    </article>
+    <article class="card alltime">
+      <h2>All-time <span class="aux">collector-accumulated</span></h2>
+      <div class="bigtok"><span id="aPrompt">—</span><small>input tokens · ≥ observed</small></div>
+      <dl class="kv">
+        <div><dt>requests</dt><dd id="aRequests">—</dd></div>
+        <div><dt>cache-reused</dt><dd id="aReused">—</dd></div>
+        <div><dt>output tokens</dt><dd id="aOutput">—</dd></div>
+        <div><dt>drafts acc/off</dt><dd id="aDrafts">—</dd></div>
+        <div><dt>launches tracked</dt><dd id="aLaunches">—</dd></div>
+        <div><dt>missed offline</dt><dd id="aMissed">—</dd></div>
+        <div><dt>span</dt><dd id="aSpan">—</dd></div>
+      </dl>
     </article>
   </section>
 </main>

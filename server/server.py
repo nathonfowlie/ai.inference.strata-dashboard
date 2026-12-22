@@ -7,7 +7,7 @@ server-side and reads the collector's SQLite store.
 
 Endpoints
     GET /                dashboard (static files from ../dashboard)
-    GET /api/status      proxied engine health + metrics (1s cache)
+    GET /api/status      proxied engine health + metrics (0.5s cache)
     GET /api/totals      all-time + per-launch totals and coverage (store)
     GET /api/history     downsampled sample series for charts (store)
     GET /api/hardware    engine hardware block + NIC counters (psutil opt)
@@ -86,9 +86,12 @@ class AppState:
     def __init__(self, engine_url, db_path):
         self.engine_url = engine_url
         self.db_path = db_path
-        self.metrics_cache = Cache(1.0)
-        self.health_cache = Cache(2.0)
-        self.hw_cache = Cache(2.0)
+        # TTLs match the dashboard's 0.5 s poll cadence so each poll sees
+        # fresh engine data; the cache still dedupes concurrent requests
+        # (several tabs / the four panel timers) into a single engine fetch.
+        self.metrics_cache = Cache(0.5)
+        self.health_cache = Cache(0.5)
+        self.hw_cache = Cache(0.5)
         self.started = time.time()
 
     def engine_metrics(self):
@@ -282,6 +285,7 @@ class Handler(BaseHTTPRequestHandler):
                 "live": m.get("live"),
                 "totals": m.get("totals"),
                 "requests": (m.get("requests") or [])[-14:][::-1],
+                "conversation_cache": m.get("conversation_cache"),
                 "gpu": hw.get("gpu"),
                 "gpu_static": hw.get("gpu_static"),
             })
