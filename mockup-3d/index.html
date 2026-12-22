@@ -1,0 +1,780 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>STRATA · Reactor Concept</title>
+<style>
+:root{
+  --cy:#35e6ff; --mg:#ff3df5; --rd:#ff2a44;
+  --bg:#030509; --tx:#cfe9f5; --dim:#5d7a8c; --hot:#eaf7ff;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden;background:var(--bg);color:var(--tx);
+  font:13px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+#scene{position:fixed;inset:0;display:block}
+#vig{position:fixed;inset:0;z-index:2;pointer-events:none;
+  background:radial-gradient(ellipse at 50% 42%,transparent 55%,rgba(0,0,0,.55) 100%)}
+#leaders{position:fixed;inset:0;z-index:3;pointer-events:none}
+#leaders line{stroke:rgba(53,230,255,.38);stroke-width:1}
+#leaders circle{fill:none;stroke:rgba(53,230,255,.8);stroke-width:1.4}
+body.alarm #leaders line{stroke:rgba(255,42,68,.45)}
+body.alarm #leaders circle{stroke:rgba(255,42,68,.85)}
+
+#title{position:fixed;top:20px;left:24px;z-index:5}
+#title h1{font-size:17px;letter-spacing:.44em;font-weight:600;color:var(--hot);
+  text-shadow:0 0 20px rgba(53,230,255,.55)}
+#title .sub{font-size:9.5px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--dim);margin-top:4px}
+.chips{display:flex;gap:8px;margin-top:9px}
+.chip{font-size:8.5px;letter-spacing:.2em;text-transform:uppercase;padding:3px 9px;
+  border:1px solid rgba(53,230,255,.4);color:var(--cy);border-radius:2px;
+  background:rgba(4,12,20,.5)}
+.chip.sim{border-color:rgba(255,176,0,.55);color:#ffb000}
+body.alarm .chip{border-color:rgba(255,42,68,.5);color:#ff8494}
+
+.hud-box{position:fixed;z-index:4;min-width:196px;padding:11px 15px 12px;
+  background:rgba(4,10,18,.74);border:1px solid rgba(53,230,255,.26);
+  backdrop-filter:blur(7px);
+  clip-path:polygon(0 0,calc(100% - 13px) 0,100% 13px,100% 100%,13px 100%,0 calc(100% - 13px))}
+.hud-box h3{font-size:9.5px;letter-spacing:.32em;text-transform:uppercase;
+  color:var(--cy);margin-bottom:7px}
+.hud-box .row{display:flex;justify-content:space-between;gap:20px;
+  font-size:11.5px;padding:1.5px 0}
+.hud-box .row span{color:var(--dim);letter-spacing:.08em}
+.hud-box .row b{font-family:ui-monospace,Consolas,monospace;font-weight:600;
+  color:var(--hot);white-space:nowrap}
+.hud-box .bar{height:3px;background:rgba(53,230,255,.12);margin-top:8px;border-radius:2px;
+  overflow:hidden}
+.hud-box .bar i{display:block;height:100%;background:linear-gradient(90deg,var(--cy),#9ff3ff);
+  box-shadow:0 0 8px var(--cy);transition:width .5s}
+body.alarm .hud-box{border-color:rgba(255,42,68,.4)}
+body.alarm .hud-box h3{color:#ff6b7d}
+body.alarm .hud-box .bar i{background:linear-gradient(90deg,var(--rd),#ff8b9a);
+  box-shadow:0 0 8px var(--rd)}
+
+#lblCore{left:37%;top:5%}
+#lblVram{right:3.5%;top:23%}
+#lblKv{left:3.5%;top:43%}
+#lblExp{right:5%;bottom:31%}
+#lblHost{left:3.5%;top:62%}
+#lblIo{right:3.5%;top:45%}
+#lblCost{right:3.5%;top:6%}
+#spec{position:fixed;top:122px;left:24px;z-index:5;font:9.5px/1.7 ui-monospace,Consolas,monospace;
+  letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
+#spec b{color:#9fc3d5;font-weight:600}
+
+#foot{position:fixed;left:24px;bottom:20px;z-index:5;font-size:9px;
+  letter-spacing:.18em;text-transform:uppercase;color:var(--dim);max-width:60%}
+
+#pressureBtn{position:fixed;right:26px;bottom:24px;z-index:6;
+  background:rgba(22,2,6,.62);border:1px solid rgba(255,42,68,.6);color:#ff8494;
+  font:600 11px/1 "Segoe UI",sans-serif;letter-spacing:.32em;text-transform:uppercase;
+  padding:13px 28px 13px 30px;cursor:pointer;
+  clip-path:polygon(11px 0,100% 0,calc(100% - 11px) 100%,0 100%);
+  transition:background .25s,color .25s,box-shadow .25s}
+#pressureBtn:hover{background:rgba(255,42,68,.16);color:#fff;
+  box-shadow:0 0 26px rgba(255,42,68,.35)}
+#pressureBtn.on{background:rgba(255,42,68,.85);color:#fff;
+  box-shadow:0 0 38px rgba(255,42,68,.6)}
+
+.overlay{position:fixed;inset:0;z-index:20;display:flex;align-items:center;
+  justify-content:center;background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.overlay[hidden]{display:none}
+.pcard{min-width:420px;max-width:580px;padding:30px 34px 26px;
+  background:rgba(18,2,6,.9);border:1px solid rgba(255,42,68,.55);
+  clip-path:polygon(0 0,calc(100% - 17px) 0,100% 17px,100% 100%,17px 100%,0 calc(100% - 17px));
+  animation:pcardThrob 2.4s ease-in-out infinite}
+.pcard h2{color:#ff4d63;letter-spacing:.3em;text-transform:uppercase;font-size:16px;
+  font-weight:600;margin-bottom:5px;
+  text-shadow:0 0 12px rgba(255,60,85,.9),0 0 36px rgba(255,60,85,.45);
+  animation:pcardGlow 2.4s ease-in-out infinite}
+.pcard .psub{color:rgba(255,150,160,.75);font-size:10.5px;letter-spacing:.16em;
+  text-transform:uppercase;margin-bottom:16px}
+.pcard ul{list-style:none;display:flex;flex-direction:column;gap:7px;margin-bottom:20px}
+.pcard li{font:12px ui-monospace,Consolas,monospace;color:#ffd7dc;
+  border-left:2px solid rgba(255,42,68,.6);padding:6px 11px;
+  background:rgba(255,42,68,.07)}
+.pcard button{background:transparent;border:1px solid rgba(255,42,68,.55);
+  color:#ff8494;padding:8px 22px;letter-spacing:.24em;text-transform:uppercase;
+  font-size:10.5px;cursor:pointer}
+.pcard button:hover{background:rgba(255,42,68,.15);color:#fff}
+@keyframes pcardThrob{
+  0%,100%{box-shadow:0 0 30px rgba(255,40,70,.25),inset 0 0 28px rgba(255,40,70,.05)}
+  50%{box-shadow:0 0 64px rgba(255,40,70,.5),inset 0 0 44px rgba(255,40,70,.12)}}
+@keyframes pcardGlow{
+  0%,100%{text-shadow:0 0 10px rgba(255,60,85,.7),0 0 28px rgba(255,60,85,.35)}
+  50%{text-shadow:0 0 18px rgba(255,60,85,1),0 0 52px rgba(255,60,85,.6)}}
+@media (prefers-reduced-motion: reduce){
+  .pcard{animation:none}
+  .pcard h2{animation:none}
+}
+</style>
+<script type="importmap">
+{"imports":{"three":"./three.module.min.js","three/addons/":"./jsm/"}}
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vig"></div>
+<svg id="leaders"></svg>
+
+<div id="title">
+  <h1>STRATA · REACTOR</h1>
+  <div class="sub">the engine as a machine</div>
+  <div class="chips">
+    <span class="chip sim">simulated telemetry</span>
+    <span class="chip">routing-pressure proxy</span>
+  </div>
+</div>
+
+<div id="spec">
+  <div><b>reference config</b> — captured from the live engine</div>
+  <div>qwen4-35b-a3b-ud-q4_k_xl · v0.1.84 · ctx 131072</div>
+  <div>kv k8v4 · prefill cap 4096 · arena 20,400 MiB</div>
+  <div>experts 10,240 · slots 4,570 · cache 9,102 MiB</div>
+  <div>conv-cache 6,144 MiB · min free 2,048 MiB</div>
+</div>
+
+<div class="hud-box" id="lblCore">
+  <h3>Reactor core</h3>
+  <div class="row"><span>phase</span><b id="vPhase">idle</b></div>
+  <div class="row"><span>decode</span><b id="vTok">—</b></div>
+  <div class="row"><span>prompt</span><b id="vPre">—</b></div>
+  <div class="row"><span>queue</span><b id="vQueue">0</b></div>
+  <div class="row"><span>gpu</span><b id="vGpu">—</b></div>
+  <div class="row"><span>cache reuse</span><b id="vReuse">—</b></div>
+</div>
+
+<div class="hud-box" id="lblVram">
+  <h3>Containment · VRAM</h3>
+  <div class="row"><span>allocated</span><b id="vVram">—</b></div>
+  <div class="row"><span>fill</span><b id="vVramPct">—</b></div>
+  <div class="bar"><i id="barVram" style="width:0%"></i></div>
+</div>
+
+<div class="hud-box" id="lblKv">
+  <h3>Containment · KV</h3>
+  <div class="row"><span>resident</span><b id="vKv">—</b></div>
+  <div class="row"><span>fill</span><b id="vKvPct">—</b></div>
+  <div class="bar"><i id="barKv" style="width:0%"></i></div>
+</div>
+
+<div class="hud-box" id="lblExp">
+  <h3>Routing field</h3>
+  <div class="row"><span>slots</span><b id="vExp">—</b></div>
+  <div class="row"><span>cache hit</span><b id="vHit">—</b></div>
+  <div class="bar"><i id="barExp" style="width:0%"></i></div>
+</div>
+
+<div class="hud-box" id="lblHost">
+  <h3>Host containment</h3>
+  <div class="row"><span>system ram</span><b id="vRam">—</b></div>
+  <div class="row"><span>fill</span><b id="vRamPct">—</b></div>
+  <div class="bar"><i id="barRam" style="width:0%"></i></div>
+  <div class="row"><span>cpu</span><b id="vCpu">—</b></div>
+</div>
+
+<div class="hud-box" id="lblIo">
+  <h3>I/O</h3>
+  <div class="row"><span>pcie rx</span><b id="vPcieRx">—</b></div>
+  <div class="row"><span>pcie tx</span><b id="vPcieTx">—</b></div>
+  <div class="row"><span>net rx</span><b id="vNetRx">—</b></div>
+  <div class="row"><span>net tx</span><b id="vNetTx">—</b></div>
+</div>
+
+<div class="hud-box" id="lblCost">
+  <h3>Ledger</h3>
+  <div class="row"><span>elapsed</span><b id="vElapsed">—</b></div>
+  <div class="row"><span>rate</span><b id="vRate">—</b></div>
+  <div class="row"><span>cost</span><b id="vCost">$0.0000</b></div>
+</div>
+
+<div id="foot">concept · simulated telemetry · no engine contact · expert field is a routing-pressure proxy · three.js r160 offline</div>
+
+<button id="pressureBtn" type="button">Pressure</button>
+
+<div class="overlay" id="pressureOverlay" hidden aria-live="assertive">
+  <div class="pcard">
+    <h2>Containment pressure</h2>
+    <p class="psub">resource floor breached — reactor stress (simulated)</p>
+    <ul>
+      <li>VRAM free 212 MiB — below the 256 MiB floor</li>
+      <li>Core thermal excursion — decode throughput collapsing</li>
+    </ul>
+    <button id="pressureAck" type="button">Release containment</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+window.__errs = [];
+window.addEventListener('error', e => window.__errs.push(String(e.message || e)));
+const _ce = console.error;
+console.error = (...a) => { window.__errs.push(a.map(String).join(' ')); _ce(...a); };
+
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const $ = id => document.getElementById(id);
+
+/* ---------- renderer / scene / camera ---------- */
+const renderer = new THREE.WebGLRenderer({ canvas: $('scene'), antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030509);
+scene.fog = new THREE.FogExp2(0x030509, 0.02);
+
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.1, 200);
+camera.position.set(0, 8.5, 17.5);
+camera.lookAt(0, 1.6, 0);
+
+const composer = new EffectComposer(renderer);
+composer.setPixelRatio(Math.min(devicePixelRatio, 2));
+composer.setSize(innerWidth, innerHeight);
+composer.addPass(new RenderPass(scene, camera));
+const bloom = new UnrealBloomPass(new THREE.Vector2(innerWidth, innerHeight), 0.95, 0.55, 0.12);
+composer.addPass(bloom);
+composer.addPass(new OutputPass());
+
+scene.add(new THREE.AmbientLight(0x223344, 0.6));
+const coreLight = new THREE.PointLight(0x35e6ff, 24, 45);
+coreLight.position.set(0, 2.3, 0);
+scene.add(coreLight);
+
+/* ---------- floor grid + platform ---------- */
+const grid = new THREE.GridHelper(90, 90, 0x0d3a52, 0x071828);
+grid.material.transparent = true;
+grid.material.opacity = 0.5;
+scene.add(grid);
+
+const platform = new THREE.Mesh(
+  new THREE.CylinderGeometry(7.6, 8.1, 0.35, 96),
+  new THREE.MeshStandardMaterial({ color: 0x0a1220, metalness: 0.8, roughness: 0.35 }));
+platform.position.y = -0.18;
+scene.add(platform);
+
+const rim = new THREE.Mesh(
+  new THREE.TorusGeometry(7.66, 0.035, 8, 160),
+  new THREE.MeshBasicMaterial({ color: 0x35e6ff }));
+rim.rotation.x = Math.PI / 2;
+rim.position.y = 0.02;
+scene.add(rim);
+
+/* ---------- plasma core ---------- */
+const CORE_Y = 2.3;
+const coreUniforms = {
+  uTime: { value: 0 }, uLoad: { value: 0.06 }, uPressure: { value: 0 },
+};
+const coreMat = new THREE.ShaderMaterial({
+  uniforms: coreUniforms,
+  vertexShader: `
+    uniform float uTime; uniform float uLoad; uniform float uPressure;
+    varying vec3 vN; varying vec3 vV; varying float vD;
+    float wdisp(vec3 p, float t){
+      float a = sin(p.x*2.9 + t*1.6) * sin(p.y*2.5 - t*1.2) * sin(p.z*3.1 + t*0.8);
+      float b = 0.55 * sin(p.x*5.7 - t*2.2) * sin(p.y*6.1 + t*1.7) * sin(p.z*5.3 - t*1.4);
+      float c = 0.25 * sin(p.x*11.0 + t*3.1) * sin(p.y*10.3 - t*2.6) * sin(p.z*11.7 + t*2.2);
+      return a + b + c;
+    }
+    void main(){
+      vec3 p = position;
+      float d = wdisp(normalize(position) * 2.0, uTime);
+      float amp = 0.10 + uLoad * 0.38 + uPressure * 0.22;
+      p += normal * d * amp;
+      vD = d;
+      vec4 wp = modelMatrix * vec4(p, 1.0);
+      vN = normalize(mat3(modelMatrix) * normal);
+      vV = normalize(cameraPosition - wp.xyz);
+      gl_Position = projectionMatrix * viewMatrix * wp;
+    }`,
+  fragmentShader: `
+    uniform float uTime; uniform float uLoad; uniform float uPressure;
+    varying vec3 vN; varying vec3 vV; varying float vD;
+    void main(){
+      float fres = pow(1.0 - clamp(dot(normalize(vN), normalize(vV)), 0.0, 1.0), 2.2);
+      vec3 cool  = vec3(0.08, 0.72, 1.0);
+      vec3 hot   = vec3(1.0, 0.3, 0.85);
+      vec3 alarm = vec3(1.0, 0.1, 0.16);
+      float heat = clamp(vD * 0.45 + 0.35 + uLoad * 0.75, 0.0, 1.0);
+      vec3 col = mix(cool, hot, heat);
+      col = mix(col, alarm, uPressure * 0.85);
+      float flick = 1.0 + uPressure * 0.4 * sin(uTime * 21.0 + vD * 8.0);
+      vec3 outc = col * (0.35 + uLoad * 0.8 + fres * 2.0) * flick
+                + vec3(1.0) * pow(fres, 3.0) * 0.35;
+      gl_FragColor = vec4(outc, 1.0);
+    }`,
+});
+const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.55, 24), coreMat);
+core.position.y = CORE_Y;
+scene.add(core);
+
+/* ---------- containment collars (VRAM / KV / experts) ---------- */
+function collarMaterial(color) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFill: { value: 0.5 }, uColor: { value: new THREE.Color(color) },
+      uAlarm: { value: 0 }, uTime: { value: 0 },
+    },
+    vertexShader: `
+      varying vec3 vP;
+      void main(){ vP = position;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+    fragmentShader: `
+      uniform float uFill; uniform vec3 uColor; uniform float uAlarm; uniform float uTime;
+      varying vec3 vP;
+      void main(){
+        float t = (atan(vP.y, vP.x) + 3.14159265) / 6.2831853;
+        float fill = step(t, uFill);
+        float head = smoothstep(0.03, 0.0, abs(t - uFill));
+        vec3 base = uColor * (0.18 + fill * 1.5) + uColor * head * 2.4;
+        float alarm = uAlarm * (0.55 + 0.45 * sin(uTime * 7.0));
+        base = mix(base, vec3(1.0, 0.15, 0.2) * (0.8 + 0.6 * fill), alarm * 0.8);
+        gl_FragColor = vec4(base, 0.3 + fill * 0.7 + head * 0.5);
+      }`,
+    transparent: true, depthWrite: false,
+    blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+  });
+}
+const collars = [];
+function makeCollar(radius, tilt, color, speed) {
+  const g = new THREE.Group();
+  g.position.y = CORE_Y;
+  g.rotation.x = Math.PI / 2 + tilt;
+  const base = new THREE.Mesh(
+    new THREE.TorusGeometry(radius, 0.045, 8, 160),
+    new THREE.MeshBasicMaterial({ color: 0x123047, transparent: true, opacity: 0.5 }));
+  const fillMat = collarMaterial(color);
+  const fill = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.075, 8, 220), fillMat);
+  const anchor = new THREE.Object3D();
+  anchor.position.set(radius, 0, 0);
+  g.add(base, fill, anchor);
+  scene.add(g);
+  const c = { group: g, fillMat, anchor, speed, radius };
+  collars.push(c);
+  return c;
+}
+const cVram = makeCollar(3.1, 0.30, 0x35e6ff, 0.35);
+const cKv   = makeCollar(4.0, -0.22, 0x8b7bff, -0.26);
+const cExp  = makeCollar(4.9, 0.44, 0xff3df5, 0.19);
+
+/* system-RAM gauge: flat fill ring around the platform rim */
+const ramRingMat = collarMaterial(0x59ffc0);
+const ramRing = new THREE.Mesh(new THREE.TorusGeometry(7.95, 0.06, 8, 220), ramRingMat);
+ramRing.rotation.x = Math.PI / 2;
+ramRing.position.y = 0.05;
+scene.add(ramRing);
+
+/* ---------- energy arcs core → collars ---------- */
+const arcs = [];
+function makeArc(collar, color) {
+  const pts = 48;
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array((pts + 1) * 3), 3));
+  const mat = new THREE.LineBasicMaterial({
+    color, transparent: true, opacity: 0.4,
+    blending: THREE.AdditiveBlending, depthWrite: false });
+  const line = new THREE.Line(geo, mat);
+  line.frustumCulled = false;
+  scene.add(line);
+  const spr = new THREE.Sprite(new THREE.SpriteMaterial({
+    color: 0xffffff, transparent: true, opacity: 0.8,
+    blending: THREE.AdditiveBlending, depthWrite: false }));
+  spr.scale.setScalar(0.22);
+  scene.add(spr);
+  arcs.push({
+    collar, line, spr, pts,
+    curve: new THREE.QuadraticBezierCurve3(
+      new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()),
+  });
+}
+makeArc(cVram, 0x35e6ff);
+makeArc(cKv, 0x8b7bff);
+makeArc(cExp, 0xff3df5);
+
+const _a0 = new THREE.Vector3(), _a1 = new THREE.Vector3(), _a2 = new THREE.Vector3();
+const _ad = new THREE.Vector3(), _am = new THREE.Vector3(), _ap = new THREE.Vector3();
+function updateArcs(time, load) {
+  for (let ai = 0; ai < arcs.length; ai++) {
+    const a = arcs[ai];
+    a.collar.anchor.getWorldPosition(_a2);
+    _a0.set(0, CORE_Y, 0);
+    _ad.copy(_a2).sub(_a0).normalize();
+    _a0.addScaledVector(_ad, 1.6);                    // start on the core surface
+    _am.copy(_a0).add(_a2).multiplyScalar(0.5);
+    _am.y += 1.1;
+    a.curve.v0.copy(_a0); a.curve.v1.copy(_am); a.curve.v2.copy(_a2);
+    const pos = a.line.geometry.attributes.position;
+    for (let i = 0; i <= a.pts; i++) {
+      a.curve.getPoint(i / a.pts, _ap);
+      pos.setXYZ(i, _ap.x, _ap.y, _ap.z);
+    }
+    pos.needsUpdate = true;
+    a.line.material.opacity = 0.14 + load * 0.5;
+    const t = RM ? 1 : (time * 0.45 + ai * 0.33) % 1;
+    a.curve.getPoint(t, _ap);
+    a.spr.position.copy(_ap);
+    a.spr.material.opacity = 0.2 + load * 0.7;
+  }
+}
+
+/* ---------- token-inflow spiral (prefill) ---------- */
+const INFLOW_N = 500;
+const inflowPos = new Float32Array(INFLOW_N * 3);
+const inflowGeo = new THREE.BufferGeometry();
+inflowGeo.setAttribute('position', new THREE.BufferAttribute(inflowPos, 3));
+const inflowMat = new THREE.PointsMaterial({
+  color: 0x35e6ff, size: 0.07, transparent: true, opacity: 0.6,
+  blending: THREE.AdditiveBlending, depthWrite: false });
+const inflow = new THREE.Points(inflowGeo, inflowMat);
+inflow.frustumCulled = false;
+scene.add(inflow);
+const inflowP = [];
+for (let i = 0; i < INFLOW_N; i++)
+  inflowP.push({ r: 2 + Math.random() * 13, a: Math.random() * Math.PI * 2,
+                 sp: 2.2 + Math.random() * 2.5, y: Math.random() - 0.5 });
+function updateInflow(dt, rate) {
+  if (!RM) {
+    for (let i = 0; i < INFLOW_N; i++) {
+      const p = inflowP[i];
+      p.r -= dt * p.sp * (0.25 + rate * 1.6);
+      p.a += dt * (0.6 + rate * 1.8);
+      if (p.r < 1.7) { p.r = 13 + Math.random() * 3; p.a = Math.random() * Math.PI * 2; p.y = Math.random() - 0.5; }
+      inflowPos[i * 3] = Math.cos(p.a) * p.r;
+      inflowPos[i * 3 + 1] = CORE_Y + p.y * p.r * 0.18;
+      inflowPos[i * 3 + 2] = Math.sin(p.a) * p.r;
+    }
+    inflowGeo.attributes.position.needsUpdate = true;
+  }
+  inflowMat.opacity = 0.12 + rate * 0.65;
+}
+
+/* ---------- decode eruption ---------- */
+const ERU_N = 350;
+const eruPos = new Float32Array(ERU_N * 3);
+for (let i = 0; i < ERU_N; i++) eruPos[i * 3 + 1] = -999;
+const eruGeo = new THREE.BufferGeometry();
+eruGeo.setAttribute('position', new THREE.BufferAttribute(eruPos, 3));
+const eruMat = new THREE.PointsMaterial({
+  color: 0xffd9f6, size: 0.09, transparent: true, opacity: 0,
+  blending: THREE.AdditiveBlending, depthWrite: false });
+const eru = new THREE.Points(eruGeo, eruMat);
+eru.frustumCulled = false;
+scene.add(eru);
+const eruP = [];
+for (let i = 0; i < ERU_N; i++) eruP.push({ life: 0, vx: 0, vy: 0, vz: 0 });
+let eruAcc = 0;
+function updateEruption(dt, tokS, pressure) {
+  if (!RM) {
+    eruAcc += dt * (1.5 + tokS / 6);
+    while (eruAcc > 1) {
+      eruAcc -= 1;
+      for (let i = 0; i < ERU_N; i++) {
+        if (eruP[i].life > 0) continue;
+        const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
+        const dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
+        const sp = 2.2 + Math.random() * 3.2;
+        eruP[i].life = 1;
+        eruP[i].vx = dx * sp; eruP[i].vy = dy * sp * 0.8 + 0.6; eruP[i].vz = dz * sp;
+        eruPos[i * 3] = dx * 1.5; eruPos[i * 3 + 1] = CORE_Y + dy * 1.5; eruPos[i * 3 + 2] = dz * 1.5;
+        break;
+      }
+    }
+    for (let i = 0; i < ERU_N; i++) {
+      const p = eruP[i];
+      if (p.life <= 0) continue;
+      p.life -= dt * 0.8;
+      eruPos[i * 3] += p.vx * dt; eruPos[i * 3 + 1] += p.vy * dt; eruPos[i * 3 + 2] += p.vz * dt;
+      p.vx *= 0.985; p.vy *= 0.985; p.vz *= 0.985;
+      if (p.life <= 0) eruPos[i * 3 + 1] = -999;
+    }
+    eruGeo.attributes.position.needsUpdate = true;
+  }
+  eruMat.opacity = Math.min(1, tokS / 220) * 0.9;
+  eruMat.color.set(pressure ? 0xff5566 : 0xffd9f6);
+}
+
+/* ---------- expert routing hologram (base platform) ---------- */
+const HOLO = 512, HC = 128, HR = 80, HN = HC * HR;   // same geometry as the dashboard field
+const hcan = document.createElement('canvas');
+hcan.width = hcan.height = HOLO;
+const hctx = hcan.getContext('2d');
+const himg = hctx.createImageData(HOLO, HOLO);
+const cellPx = new Int16Array(HN * 2);
+for (let r = 0; r < HR; r++) for (let c = 0; c < HC; c++) {
+  const idx = r * HC + c;
+  const rad = Math.pow((r + 0.5) / HR, 0.72) * 238 + 14;
+  const ang = c / HC * Math.PI * 2;
+  cellPx[idx * 2] = Math.round(256 + Math.cos(ang) * rad);
+  cellPx[idx * 2 + 1] = Math.round(256 + Math.sin(ang) * rad);
+}
+const hState = new Uint8Array(HN);    // 0 evicted, 1 resident
+const hGlow = new Float32Array(HN);   // >0 hit pulse, <0 pcie-miss pulse
+function buildHoloResident(count) {
+  hState.fill(0);
+  for (let i = 0; i < count; i++) hState[(i * 7919) % HN] = 1;   // 7919 coprime with HN
+}
+buildHoloResident(4570);
+const hTex = new THREE.CanvasTexture(hcan);
+const holoMat = new THREE.MeshBasicMaterial({
+  map: hTex, transparent: true, blending: THREE.AdditiveBlending,
+  depthWrite: false, opacity: 0.95 });
+const holo = new THREE.Mesh(new THREE.CircleGeometry(7.2, 96), holoMat);
+holo.rotation.x = -Math.PI / 2;
+holo.position.y = 0.06;
+scene.add(holo);
+
+let holoAcc = 0;
+function updateHolo(dt, tokS, hitRate, pressure) {
+  holoAcc += dt;
+  if (holoAcc < 0.1) return;
+  holoAcc = 0;
+  const d = himg.data;
+  d.fill(0);
+  for (let i = 0; i < HN; i++) hGlow[i] *= 0.8;
+  const spawns = Math.min(40, 3 + tokS / 10);
+  for (let s = 0; s < spawns; s++) {
+    const idx = (Math.random() * HN) | 0;
+    if (!hState[idx]) continue;
+    hGlow[idx] = Math.random() < hitRate ? 1 : -1;
+  }
+  const resR = pressure ? 205 : 20, resG = pressure ? 45 : 140, resB = pressure ? 55 : 190;
+  for (let i = 0; i < HN; i++) {
+    const x = cellPx[i * 2], y = cellPx[i * 2 + 1];
+    if (x < 1 || y < 1 || x > 509 || y > 509) continue;
+    let r, g, b, a;
+    const gl = hGlow[i];
+    if (gl > 0.03) {            // routed · hit — white flash
+      const v = Math.min(1, gl);
+      r = 200 + 55 * v; g = 235 + 20 * v; b = 255; a = 90 + 160 * v;
+    } else if (gl < -0.03) {    // routed · pcie miss — magenta
+      const v = Math.min(1, -gl);
+      r = 255; g = 61 * v + 20; b = 245 * v + 30; a = 80 + 150 * v;
+    } else if (hState[i]) {     // resident — dim cyan (red under pressure)
+      r = resR; g = resG; b = resB; a = 85;
+    } else {                    // evicted — near-invisible
+      r = 14; g = 26; b = 48; a = 24;
+    }
+    const o = (y * HOLO + x) * 4;
+    d[o] = r; d[o + 1] = g; d[o + 2] = b; d[o + 3] = a;
+    const o2 = (y * HOLO + x + 1) * 4, o3 = ((y + 1) * HOLO + x) * 4, o4 = ((y + 1) * HOLO + x + 1) * 4;
+    const ah = a * 0.55;
+    d[o2] = r; d[o2 + 1] = g; d[o2 + 2] = b; d[o2 + 3] = ah;
+    d[o3] = r; d[o3 + 1] = g; d[o3 + 2] = b; d[o3 + 3] = ah;
+    d[o4] = r; d[o4 + 1] = g; d[o4 + 2] = b; d[o4 + 3] = ah * 0.8;
+  }
+  hctx.putImageData(himg, 0, 0);
+  hTex.needsUpdate = true;
+}
+
+/* ---------- HUD leader lines ---------- */
+const coreAnchor = new THREE.Object3D();
+coreAnchor.position.set(0, 4.5, 0);
+scene.add(coreAnchor);
+const expAnchor = new THREE.Object3D();
+expAnchor.position.set(5.8, 0.12, 2.6);
+scene.add(expAnchor);
+const hostAnchor = new THREE.Object3D();
+hostAnchor.position.set(-7.9, 0.1, -1.6);
+scene.add(hostAnchor);
+const ioAnchor = new THREE.Object3D();
+ioAnchor.position.set(7.9, 0.1, 1.9);
+scene.add(ioAnchor);
+
+const svgNS = 'http://www.w3.org/2000/svg';
+const svg = $('leaders');
+const leaders = [
+  { box: $('lblCore'), anchor: coreAnchor },
+  { box: $('lblVram'), anchor: cVram.anchor },
+  { box: $('lblKv'), anchor: cKv.anchor },
+  { box: $('lblExp'), anchor: expAnchor },
+  { box: $('lblHost'), anchor: hostAnchor },
+  { box: $('lblIo'), anchor: ioAnchor },
+].map(l => {
+  const line = document.createElementNS(svgNS, 'line');
+  const dot = document.createElementNS(svgNS, 'circle');
+  dot.setAttribute('r', 4);
+  svg.appendChild(line); svg.appendChild(dot);
+  return { ...l, line, dot };
+});
+const _lp = new THREE.Vector3();
+function updateLeaders() {
+  for (const l of leaders) {
+    l.anchor.getWorldPosition(_lp);
+    _lp.project(camera);
+    const x = (_lp.x * 0.5 + 0.5) * innerWidth;
+    const y = (-_lp.y * 0.5 + 0.5) * innerHeight;
+    const r = l.box.getBoundingClientRect();
+    l.line.setAttribute('x1', r.left + r.width / 2);
+    l.line.setAttribute('y1', r.top + r.height / 2);
+    l.line.setAttribute('x2', x);
+    l.line.setAttribute('y2', y);
+    l.dot.setAttribute('cx', x);
+    l.dot.setAttribute('cy', y);
+    const off = _lp.z > 1;
+    l.line.style.display = off ? 'none' : '';
+    l.dot.style.display = off ? 'none' : '';
+  }
+}
+
+/* ---------- simulated load cycle ---------- */
+const sim = { phase: 'idle', tokS: 0, prompt: 0, promptTotal: 26000,
+              vramUsed: 15.96, kvUsed: 21500, hit: 0.9,
+              gpuUtil: 66, gpuTemp: 56, gpuPower: 164, cpu: 38.5,
+              ramUsed: 27.96, ramTotal: 29.43,
+              pcieRx: 25.5, pcieTx: 5.6, netRx: 0.9, netTx: 2.7,
+              reuse: 0.94, elapsed: 0, cost: 0 };
+window.__sim = sim;
+let phT = 0;
+const VRAM_TOTAL_GIB = 16.304, KV_TOTAL = 32768, EXP_TOTAL = 10240, EXP_SLOTS = 4570;
+
+function tickSim() {
+  const dt = 0.1;
+  phT += dt;
+  if (sim.phase === 'idle') {
+    sim.tokS = 0;
+    if (phT > 4) {
+      phT = 0; sim.phase = 'prefill';
+      sim.prompt = 0;
+      sim.promptTotal = 18000 + ((Math.random() * 16000) | 0);
+      sim.kvUsed = 8000;
+    }
+  } else if (sim.phase === 'prefill') {
+    sim.prompt = Math.min(sim.promptTotal, sim.prompt + (4200 + Math.random() * 600 - 300) * dt);
+    sim.kvUsed = 8000 + (sim.prompt / sim.promptTotal) * 14000;
+    if (sim.prompt >= sim.promptTotal) { phT = 0; sim.phase = 'decode'; }
+  } else {
+    sim.tokS = 175 + (Math.random() * 44 - 22);
+    if (phT > 20) { phT = 0; sim.phase = 'idle'; }
+  }
+  sim.vramUsed = 15.7 + Math.random() * 0.45;
+  sim.hit = 0.82 + Math.random() * 0.14;
+  const hot = sim.phase === 'decode', pre = sim.phase === 'prefill';
+  sim.gpuUtil = Math.min(99, (hot ? 88 : pre ? 80 : 40) + Math.random() * 8 - 4);
+  sim.gpuTemp = Math.min(74, (hot ? 64 : pre ? 60 : 54) + Math.random() * 3);
+  sim.gpuPower = (hot ? 215 : pre ? 195 : 120) + Math.random() * 20;
+  sim.cpu = (hot ? 42 : pre ? 48 : 30) + Math.random() * 6 - 3;
+  sim.ramUsed = 27.6 + Math.random() * 0.6;
+  sim.pcieRx = (pre ? 55 : hot ? 12 : 2) + Math.random() * 8;
+  sim.pcieTx = (pre ? 8 : hot ? 40 : 3) + Math.random() * 6;
+  sim.netRx = 0.6 + Math.random() * 0.8;
+  sim.netTx = (hot ? 3.2 : 1.4) + Math.random() * 1.2;
+  sim.reuse = 0.9 + Math.random() * 0.08;
+  sim.elapsed += 0.1;
+  sim.cost += (hot ? 0.42 : pre ? 0.3 : 0.05) / 3600 * 0.1;
+
+  const vf = sim.vramUsed / VRAM_TOTAL_GIB;
+  const kf = sim.kvUsed / KV_TOTAL;
+  const ef = EXP_SLOTS / EXP_TOTAL;
+  cVram.fillMat.uniforms.uFill.value = vf;
+  cKv.fillMat.uniforms.uFill.value = kf;
+  cExp.fillMat.uniforms.uFill.value = ef;
+
+  $('vPhase').textContent = sim.phase;
+  $('vTok').textContent = sim.phase === 'decode' ? sim.tokS.toFixed(0) + ' tok/s' : '—';
+  $('vPre').textContent = sim.phase === 'prefill'
+    ? ((sim.prompt / 1000).toFixed(1) + 'k / ' + (sim.promptTotal / 1000).toFixed(0) + 'k')
+    : (sim.phase === 'decode' ? 'complete' : '—');
+  $('vVram').textContent = sim.vramUsed.toFixed(1) + ' / ' + VRAM_TOTAL_GIB + ' GiB';
+  $('vVramPct').textContent = (vf * 100).toFixed(1) + '%';
+  $('barVram').style.width = (vf * 100) + '%';
+  $('vKv').textContent = (sim.kvUsed / 1000).toFixed(1) + 'k / ' + (KV_TOTAL / 1000) + 'k tok';
+  $('vKvPct').textContent = (kf * 100).toFixed(1) + '%';
+  $('barKv').style.width = (kf * 100) + '%';
+  $('vExp').textContent = EXP_SLOTS.toLocaleString() + ' / ' + EXP_TOTAL.toLocaleString();
+  $('vHit').textContent = (sim.hit * 100).toFixed(0) + '%';
+  $('barExp').style.width = (ef * 100) + '%';
+  ramRingMat.uniforms.uFill.value = sim.ramUsed / sim.ramTotal;
+  $('vQueue').textContent = '0';
+  $('vGpu').textContent = sim.gpuUtil.toFixed(0) + '% · ' + sim.gpuTemp.toFixed(0) + '°C · ' + sim.gpuPower.toFixed(0) + 'W';
+  $('vReuse').textContent = (sim.reuse * 100).toFixed(0) + '%';
+  $('vRam').textContent = sim.ramUsed.toFixed(1) + ' / ' + sim.ramTotal + ' GiB';
+  $('vRamPct').textContent = (sim.ramUsed / sim.ramTotal * 100).toFixed(1) + '%';
+  $('barRam').style.width = (sim.ramUsed / sim.ramTotal * 100) + '%';
+  $('vCpu').textContent = sim.cpu.toFixed(0) + '%';
+  $('vPcieRx').textContent = sim.pcieRx.toFixed(1) + ' MB/s';
+  $('vPcieTx').textContent = sim.pcieTx.toFixed(1) + ' MB/s';
+  $('vNetRx').textContent = sim.netRx.toFixed(1) + ' MB/s';
+  $('vNetTx').textContent = sim.netTx.toFixed(1) + ' MB/s';
+  const mm = String(Math.floor(sim.elapsed / 60)).padStart(2, '0');
+  const ss = String(Math.floor(sim.elapsed % 60)).padStart(2, '0');
+  $('vElapsed').textContent = mm + ':' + ss;
+  $('vRate').textContent = '$0.42/h · $0.05/h idle';
+  $('vCost').textContent = '$' + sim.cost.toFixed(4);
+}
+setInterval(tickSim, 100);
+tickSim();
+
+/* ---------- pressure state ---------- */
+let pressure = false, pressureLerp = 0;
+const overlay = $('pressureOverlay');
+function setPressure(on) {
+  pressure = on;
+  document.body.classList.toggle('alarm', on);
+  $('pressureBtn').classList.toggle('on', on);
+  overlay.hidden = !on;
+}
+$('pressureBtn').addEventListener('click', () => setPressure(!pressure));
+$('pressureAck').addEventListener('click', () => setPressure(false));
+window.__concept = { setPressure };
+
+/* ---------- main loop ---------- */
+let loadSmooth = 0.06;
+let last = performance.now() / 1000;
+window.__frames = 0;
+function frame() {
+  requestAnimationFrame(frame);
+  const now = performance.now() / 1000;
+  const dt = Math.min(0.05, now - last);
+  last = now;
+
+  let target = 0.06;
+  if (sim.phase === 'prefill') target = 0.5 + (sim.prompt / sim.promptTotal) * 0.4;
+  else if (sim.phase === 'decode') target = 0.55 + Math.min(1, sim.tokS / 230) * 0.4;
+  loadSmooth += (target - loadSmooth) * Math.min(1, dt * 1.5);
+  pressureLerp += ((pressure ? 1 : 0) - pressureLerp) * Math.min(1, dt * 3);
+
+  coreUniforms.uTime.value = now;
+  coreUniforms.uLoad.value = loadSmooth;
+  coreUniforms.uPressure.value = pressureLerp;
+  for (const c of collars) {
+    c.fillMat.uniforms.uTime.value = now;
+    c.fillMat.uniforms.uAlarm.value = pressureLerp;
+    if (!RM) c.group.rotation.z += dt * c.speed;
+  }
+  coreLight.color.set(pressureLerp > 0.5 ? 0xff3344 : 0x35e6ff);
+  coreLight.intensity = 18 + loadSmooth * 30 + pressureLerp * 12;
+  if (!RM) {
+    camera.position.y = 8.5 + Math.sin(now * 0.4) * 0.15;
+    camera.lookAt(0, 1.6, 0);
+  }
+
+  const inflowRate = sim.phase === 'prefill' ? 0.95 : sim.phase === 'decode' ? 0.3 : 0.06;
+  updateInflow(dt, inflowRate);
+  updateEruption(dt, sim.tokS, pressure);
+  updateHolo(dt, sim.tokS, sim.hit, pressureLerp > 0.5);
+  updateArcs(now, loadSmooth);
+  updateLeaders();
+
+  composer.render();
+  window.__frames++;
+  window.__ready = true;
+}
+frame();
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+  composer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
