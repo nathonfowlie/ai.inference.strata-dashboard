@@ -235,6 +235,9 @@ window.addEventListener('error', e => window.__errs.push(String(e.message || e))
 const _ce = console.error;
 console.error = (...a) => { window.__errs.push(a.map(String).join(' ')); _ce(...a); };
 
+// Motion policy: this concept is a motion demo by explicit request — scene
+// movement is unconditional. The CSS @media block still quiets DOM animations
+// (e.g. the pressure throb) under prefers-reduced-motion.
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = id => document.getElementById(id);
 
@@ -332,6 +335,14 @@ const coreMat = new THREE.ShaderMaterial({
 const core = new THREE.Mesh(new THREE.IcosahedronGeometry(1.55, 24), coreMat);
 core.position.y = CORE_Y;
 scene.add(core);
+
+/* containment cage — wireframe shell counter-rotating against the core */
+const cage = new THREE.Mesh(
+  new THREE.IcosahedronGeometry(1.9, 1),
+  new THREE.MeshBasicMaterial({ color: 0x2a6a80, wireframe: true, transparent: true, opacity: 0.32 }));
+cage.position.y = CORE_Y;
+scene.add(cage);
+let corePhase = 0;
 
 /* ---------- containment collars (VRAM / KV / experts) ---------- */
 function collarMaterial(color) {
@@ -435,7 +446,7 @@ function updateArcs(time, load) {
     }
     pos.needsUpdate = true;
     a.line.material.opacity = 0.14 + load * 0.5;
-    const t = RM ? 1 : (time * 0.45 + ai * 0.33) % 1;
+    const t = (time * 0.45 + ai * 0.33) % 1;
     a.curve.getPoint(t, _ap);
     a.spr.position.copy(_ap);
     a.spr.material.opacity = 0.2 + load * 0.7;
@@ -458,8 +469,7 @@ for (let i = 0; i < INFLOW_N; i++)
   inflowP.push({ r: 2 + Math.random() * 13, a: Math.random() * Math.PI * 2,
                  sp: 2.2 + Math.random() * 2.5, y: Math.random() - 0.5 });
 function updateInflow(dt, rate) {
-  if (!RM) {
-    for (let i = 0; i < INFLOW_N; i++) {
+  for (let i = 0; i < INFLOW_N; i++) {
       const p = inflowP[i];
       p.r -= dt * p.sp * (0.25 + rate * 1.6);
       p.a += dt * (0.6 + rate * 1.8);
@@ -469,7 +479,6 @@ function updateInflow(dt, rate) {
       inflowPos[i * 3 + 2] = Math.sin(p.a) * p.r;
     }
     inflowGeo.attributes.position.needsUpdate = true;
-  }
   inflowMat.opacity = 0.12 + rate * 0.65;
 }
 
@@ -489,17 +498,19 @@ const eruP = [];
 for (let i = 0; i < ERU_N; i++) eruP.push({ life: 0, vx: 0, vy: 0, vz: 0 });
 let eruAcc = 0;
 function updateEruption(dt, tokS, pressure) {
-  if (!RM) {
-    eruAcc += dt * (1.5 + tokS / 6);
+  // spark rate, speed and swirl all scale with decode throughput —
+  // the eruption IS the tok/s readout
+  eruAcc += dt * (1.5 + tokS / 4);
     while (eruAcc > 1) {
       eruAcc -= 1;
       for (let i = 0; i < ERU_N; i++) {
         if (eruP[i].life > 0) continue;
         const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
         const dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
-        const sp = 2.2 + Math.random() * 3.2;
+        const sp = 2.2 + Math.random() * 3.2 + Math.min(4, tokS / 60);
+        const sw = 1.2 + Math.min(2.5, tokS / 90);   // tangential swirl
         eruP[i].life = 1;
-        eruP[i].vx = dx * sp; eruP[i].vy = dy * sp * 0.8 + 0.6; eruP[i].vz = dz * sp;
+        eruP[i].vx = dx * sp - dz * sw; eruP[i].vy = dy * sp * 0.8 + 0.6; eruP[i].vz = dz * sp + dx * sw;
         eruPos[i * 3] = dx * 1.5; eruPos[i * 3 + 1] = CORE_Y + dy * 1.5; eruPos[i * 3 + 2] = dz * 1.5;
         break;
       }
@@ -513,7 +524,6 @@ function updateEruption(dt, tokS, pressure) {
       if (p.life <= 0) eruPos[i * 3 + 1] = -999;
     }
     eruGeo.attributes.position.needsUpdate = true;
-  }
   eruMat.opacity = Math.min(1, tokS / 220) * 0.9;
   eruMat.color.set(pressure ? 0xff5566 : 0xffd9f6);
 }
@@ -709,7 +719,7 @@ function updateOrbits(dt) {
   for (const o of orbs) {
     if (o.age >= 30) { o.spr.material.opacity = 0; continue; }
     o.age += dt;
-    if (!RM) o.ang += dt * 0.12;
+    o.ang += dt * 0.12;
     o.spr.position.set(Math.cos(o.ang) * 8.6, 0, Math.sin(o.ang) * 8.6);
     o.spr.material.opacity = Math.max(0, 0.85 * (1 - o.age / 30));
   }
@@ -849,14 +859,23 @@ function frame() {
   for (const c of collars) {
     c.fillMat.uniforms.uTime.value = now;
     c.fillMat.uniforms.uAlarm.value = pressureLerp;
-    if (!RM) c.group.rotation.z += dt * c.speed;
+    c.group.rotation.z += dt * c.speed;
   }
+  // reactor spin + heartbeat throb — throb rate scales with decode throughput
+  corePhase += dt * (1.1 + sim.tokS / 40) * Math.PI * 2;
+  const throb = Math.sin(corePhase);
+  core.rotation.y += dt * (0.15 + loadSmooth * 0.55);
+  core.rotation.x = Math.sin(now * 0.00035) * 0.07;
+  core.scale.setScalar(1 + throb * (0.02 + loadSmooth * 0.035));
+  cage.rotation.y -= dt * (0.1 + loadSmooth * 0.35);
+  cage.rotation.z += dt * 0.04;
   coreLight.color.set(pressureLerp > 0.5 ? 0xff3344 : 0x35e6ff);
-  coreLight.intensity = 18 + loadSmooth * 30 + pressureLerp * 12;
-  if (!RM) {
-    camera.position.y = 8.5 + Math.sin(now * 0.4) * 0.15;
-    camera.lookAt(0, 1.6, 0);
-  }
+  coreLight.intensity = 18 + loadSmooth * 30 + pressureLerp * 12 + Math.max(0, throb) * (4 + loadSmooth * 14);
+  camera.position.y = 8.5 + Math.sin(now * 0.4) * 0.15;
+  const camA = now * 0.000045;                       // very slow azimuth drift
+  camera.position.x = Math.sin(camA) * 2.4;
+  camera.position.z = 17.5 - (1 - Math.cos(camA)) * 7;
+  camera.lookAt(0, 1.6, 0);
 
   const inflowRate = sim.phase === 'prefill' ? 0.95 : sim.phase === 'decode' ? 0.3 : 0.06;
   updateInflow(dt, inflowRate);
