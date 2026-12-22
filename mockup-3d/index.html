@@ -482,7 +482,7 @@ function updateInflow(dt, rate) {
   inflowMat.opacity = 0.12 + rate * 0.65;
 }
 
-/* ---------- decode eruption ---------- */
+/* ---------- decode vortex ---------- */
 const ERU_N = 350;
 const eruPos = new Float32Array(ERU_N * 3);
 for (let i = 0; i < ERU_N; i++) eruPos[i * 3 + 1] = -999;
@@ -495,35 +495,40 @@ const eru = new THREE.Points(eruGeo, eruMat);
 eru.frustumCulled = false;
 scene.add(eru);
 const eruP = [];
-for (let i = 0; i < ERU_N; i++) eruP.push({ life: 0, vx: 0, vy: 0, vz: 0 });
+for (let i = 0; i < ERU_N; i++) eruP.push({ life: 0, r: 0, a: 0, w: 0, y: 0, dr: 0, bob: 0 });
 let eruAcc = 0;
 function updateEruption(dt, tokS, pressure) {
-  // spark rate, speed and swirl all scale with decode throughput —
-  // the eruption IS the tok/s readout
+  // decode vortex — sparks orbit the core instead of flying off it.
+  // spawn rate AND angular velocity scale with decode throughput,
+  // so the swirl itself is the tok/s readout
   eruAcc += dt * (1.5 + tokS / 4);
-    while (eruAcc > 1) {
-      eruAcc -= 1;
-      for (let i = 0; i < ERU_N; i++) {
-        if (eruP[i].life > 0) continue;
-        const th = Math.random() * Math.PI * 2, ph = Math.acos(2 * Math.random() - 1);
-        const dx = Math.sin(ph) * Math.cos(th), dy = Math.cos(ph), dz = Math.sin(ph) * Math.sin(th);
-        const sp = 2.2 + Math.random() * 3.2 + Math.min(4, tokS / 60);
-        const sw = 1.2 + Math.min(2.5, tokS / 90);   // tangential swirl
-        eruP[i].life = 1;
-        eruP[i].vx = dx * sp - dz * sw; eruP[i].vy = dy * sp * 0.8 + 0.6; eruP[i].vz = dz * sp + dx * sw;
-        eruPos[i * 3] = dx * 1.5; eruPos[i * 3 + 1] = CORE_Y + dy * 1.5; eruPos[i * 3 + 2] = dz * 1.5;
-        break;
-      }
-    }
+  while (eruAcc > 1) {
+    eruAcc -= 1;
     for (let i = 0; i < ERU_N; i++) {
+      if (eruP[i].life > 0) continue;
       const p = eruP[i];
-      if (p.life <= 0) continue;
-      p.life -= dt * 0.8;
-      eruPos[i * 3] += p.vx * dt; eruPos[i * 3 + 1] += p.vy * dt; eruPos[i * 3 + 2] += p.vz * dt;
-      p.vx *= 0.985; p.vy *= 0.985; p.vz *= 0.985;
-      if (p.life <= 0) eruPos[i * 3 + 1] = -999;
+      p.life = 1;
+      p.r = 1.75 + Math.random() * 0.9;            // tight shell between cage and VRAM collar
+      p.a = Math.random() * Math.PI * 2;
+      p.w = (0.9 + Math.random() * 0.9) * (1 + Math.min(1.5, tokS / 150));
+      p.y = (Math.random() - 0.5) * 0.9;           // vertical scatter
+      p.dr = 0.05 + Math.random() * 0.1;           // slow inward spiral
+      p.bob = Math.random() * Math.PI * 2;
+      break;
     }
-    eruGeo.attributes.position.needsUpdate = true;
+  }
+  for (let i = 0; i < ERU_N; i++) {
+    const p = eruP[i];
+    if (p.life <= 0) continue;
+    p.life -= dt * 0.5;
+    if (p.life <= 0) { eruPos[i * 3 + 1] = -999; continue; }
+    p.a += dt * p.w;
+    p.r = Math.max(1.62, p.r - dt * p.dr);
+    eruPos[i * 3] = Math.cos(p.a) * p.r;
+    eruPos[i * 3 + 1] = CORE_Y + p.y + Math.sin(p.a * 3 + p.bob) * 0.05;
+    eruPos[i * 3 + 2] = Math.sin(p.a) * p.r;
+  }
+  eruGeo.attributes.position.needsUpdate = true;
   eruMat.opacity = Math.min(1, tokS / 220) * 0.9;
   eruMat.color.set(pressure ? 0xff5566 : 0xffd9f6);
 }
